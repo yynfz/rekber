@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  buyer
+  seller
+  admin
+  super_admin
+}
+
+enum TransactionStatus {
+  draft
+  pending_seller_acceptance
+  pending_payment
+  payment_review
+  funded
+  in_delivery
+  delivered
+  completed
+  disputed
+  cancelled
+  refunded
+  released
+}
+
+enum FeePayer {
+  buyer
+  seller
+  split
+}
+
+enum PaymentStatus {
+  pending
+  review
+  confirmed
+  rejected
+}
+
+enum PayoutStatus {
+  pending
+  approved
+  paid
+  rejected
+}
+
+enum DisputeStatus {
+  open
+  under_review
+  resolved_buyer
+  resolved_seller
+  cancelled
+}
+
+model Profile {
+  id         String   @id @db.Uuid
+  fullName   String?  @map("full_name")
+  username   String?  @unique
+  email      String?  @unique
+  phone      String?
+  role       UserRole @default(buyer)
+  isVerified Boolean  @default(false) @map("is_verified")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  buyerTransactions  Transaction[]      @relation("BuyerTransactions")
+  sellerTransactions Transaction[]      @relation("SellerTransactions")
+  payments           Payment[]          @relation("PaymentPayer")
+  confirmedPayments  Payment[]          @relation("PaymentConfirmer")
+  sellerPayouts      Payout[]           @relation("SellerPayouts")
+  approvedPayouts    Payout[]           @relation("PayoutApprover")
+  openedDisputes     Dispute[]          @relation("DisputeOpener")
+  resolvedDisputes   Dispute[]          @relation("DisputeResolver")
+  events             TransactionEvent[] @relation("TransactionEventActor")
+
+  @@index([role])
+  @@map("profiles")
+}
+
+model Transaction {
+  id          String            @id @default(uuid()) @db.Uuid
+  code        String            @unique
+  buyerId     String            @map("buyer_id") @db.Uuid
+  sellerId    String?           @map("seller_id") @db.Uuid
+  title       String
+  description String?
+  amount      BigInt
+  feeAmount   BigInt            @map("fee_amount")
+  totalAmount BigInt            @map("total_amount")
+  feePayer    FeePayer          @default(buyer) @map("fee_payer")
+  status      TransactionStatus @default(draft)
+  deadlineAt  DateTime?         @map("deadline_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  buyer  Profile  @relation("BuyerTransactions", fields: [buyerId], references: [id])
+  seller Profile? @relation("SellerTransactions", fields: [sellerId], references: [id])
+
+  payments Payment[]
+  payouts  Payout[]
+  disputes Dispute[]
+  events   TransactionEvent[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@map("transactions")
+}
+
+model FeeRule {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  minAmount BigInt   @map("min_amount")
+  maxAmount BigInt?  @map("max_amount")
+  feeAmount BigInt   @map("fee_amount")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, minAmount, maxAmount])
+  @@map("fee_rules")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  transactionId     String        @map("transaction_id") @db.Uuid
+  payerId           String        @map("payer_id") @db.Uuid
+  amount            BigInt
+  method            String?
+  provider          String?
+  providerReference String?       @map("provider_reference")
+  paymentProofUrl   String?       @map("payment_proof_url")
+  status            PaymentStatus @default(pending)
+  confirmedBy       String?       @map("confirmed_by") @db.Uuid
+  confirmedAt       DateTime?     @map("confirmed_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  payer       Profile     @relation("PaymentPayer", fields: [payerId], references: [id])
+  confirmer   Profile?    @relation("PaymentConfirmer", fields: [confirmedBy], references: [id])
+
+  @@index([transactionId])
+  @@index([payerId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Payout {
+  id                String       @id @default(uuid()) @db.Uuid
+  transactionId     String       @map("transaction_id") @db.Uuid
+  sellerId          String       @map("seller_id") @db.Uuid
+  amount            BigInt
+  bankName          String?      @map("bank_name")
+  bankAccountNumber String?      @map("bank_account_number")
+  bankAccountName   String?      @map("bank_account_name")
+  status            PayoutStatus @default(pending)
+  approvedBy        String?      @map("approved_by") @db.Uuid
+  paidAt            DateTime?    @map("paid_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  seller      Profile     @relation("SellerPayouts", fields: [sellerId], references: [id])
+  approver    Profile?    @relation("PayoutApprover", fields: [approvedBy], references: [id])
+
+  @@index([transactionId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("payouts")
+}
+
+model Dispute {
+  id             String        @id @default(uuid()) @db.Uuid
+  transactionId  String        @map("transaction_id") @db.Uuid
+  openedBy       String        @map("opened_by") @db.Uuid
+  reason         String
+  status         DisputeStatus @default(open)
+  resolutionNote String?       @map("resolution_note")
+  resolvedBy     String?       @map("resolved_by") @db.Uuid
+  resolvedAt     DateTime?     @map("resolved_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  opener      Profile     @relation("DisputeOpener", fields: [openedBy], references: [id])
+  resolver    Profile?    @relation("DisputeResolver", fields: [resolvedBy], references: [id])
+
+  @@index([transactionId])
+  @@index([openedBy])
+  @@index([status])
+  @@map("disputes")
+}
+
+model TransactionEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  transactionId String   @map("transaction_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  eventType     String   @map("event_type")
+  metadata      Json     @default("{}")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  actor       Profile?    @relation("TransactionEventActor", fields: [actorId], references: [id])
+
+  @@index([transactionId, createdAt])
+  @@index([actorId])
+  @@index([eventType])
+  @@map("transaction_events")
+}
