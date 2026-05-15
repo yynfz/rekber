@@ -27,11 +27,13 @@ export default function PricingPage() {
         </Button>
         <div>
           <h1 className="text-4xl font-semibold tracking-normal">
-            Biaya rekber
+            Estimasi biaya layanan
           </h1>
           <p className="mt-4 text-muted-foreground">
-            Tabel ini mengikuti seed fee aktif di database. Untuk transaksi di
-            atas Rp100.000.000, fee dihitung 0,2% dengan batas Rp500.000.
+            Biaya ditampilkan sebelum transaksi dibuat, sehingga pembeli dan
+            penjual dapat menyepakati siapa yang menanggung biaya layanan. Untuk
+            transaksi di atas Rp100.000.000, biaya dihitung 0,2% dengan batas maksimal
+            Rp500.000.
           </p>
         </div>
         <div className="overflow-hidden rounded-md border bg-card">

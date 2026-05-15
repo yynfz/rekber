@@ -8,6 +8,7 @@ import {
   LifeBuoy,
   LockKeyhole,
   ReceiptText,
+  RefreshCcw,
   ShieldCheck,
   WalletCards,
 } from "lucide-react"
@@ -123,7 +124,7 @@ export default function HomePage() {
             <div className="grid gap-4 p-5">
               {[
                 ["Nominal", "Rp12.500.000", Banknote],
-                ["Biaya rekber", "Rp100.000", ReceiptText],
+                ["Biaya layanan", "Rp100.000", ReceiptText],
                 ["Status", "Dana ditahan", Clock3],
                 ["Proteksi", "Sengketa aktif", LifeBuoy],
               ].map(([label, value, Icon]) => (
@@ -184,11 +185,11 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-[0.8fr_1fr] lg:px-8">
           <div>
             <h2 className="text-3xl font-semibold tracking-normal">
-              Biaya transparan
+              Estimasi biaya sejak awal
             </h2>
             <p className="mt-3 text-muted-foreground">
-              Fee dihitung dari tabel aktif di database, dengan pilihan biaya
-              dibayar pembeli, penjual, atau split.
+              Pembeli dan penjual melihat estimasi biaya sebelum transaksi
+              dibuat, termasuk siapa yang menanggung biaya layanan.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -234,6 +235,53 @@ export default function HomePage() {
               </Card>
             )
           })}
+        </div>
+      </section>
+
+      <section className="border-b bg-secondary/40 py-16">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-[0.8fr_1fr] lg:px-8">
+          <div>
+            <p className="mb-3 inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1 text-sm text-muted-foreground">
+              <RefreshCcw className="size-4 text-primary" />
+              Pengembalian dana
+            </p>
+            <h2 className="text-3xl font-semibold tracking-normal">
+              Perlindungan untuk kedua pihak
+            </h2>
+            <p className="mt-3 text-muted-foreground">
+              Dana tidak dilepas begitu saja. Jika penjual terbukti mengirim
+              barang atau jasa yang tidak sesuai kesepakatan, dana pembeli dapat
+              dikembalikan sesuai hasil verifikasi sengketa.
+            </p>
+          </div>
+          <div className="grid gap-3">
+            {[
+              [
+                "Pembeli terlindungi",
+                "Dana tertahan sampai transaksi memenuhi syarat yang disepakati.",
+              ],
+              [
+                "Penjual tetap aman",
+                "Barang atau jasa tidak perlu dikirim berdasarkan bukti transfer palsu karena pembayaran harus diverifikasi lebih dulu.",
+              ],
+              [
+                "Keputusan berbasis bukti",
+                "Riwayat transaksi, bukti pembayaran, dan audit event membantu admin meninjau masalah secara lebih objektif.",
+              ],
+            ].map(([title, text]) => (
+              <div key={title} className="rounded-md border bg-card p-4">
+                <div className="flex gap-3">
+                  <BadgeCheck className="mt-0.5 size-5 shrink-0 text-primary" />
+                  <div>
+                    <h3 className="font-medium">{title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                      {text}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
