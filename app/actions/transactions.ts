@@ -7,37 +7,57 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { getCurrentUserClaims } from "@/lib/auth"
+import { FEE_PAYERS, parseRupiahAmount } from "@/lib/fee-core"
 import { calculateTransactionFee } from "@/lib/fee"
 import { prisma } from "@/lib/prisma"
 import {
-  FeePayer,
   type Prisma,
   TransactionStatus,
   UserRole,
 } from "@/prisma/generated/client/client"
 
-const feePayerSchema = z.nativeEnum(FeePayer).default(FeePayer.buyer)
+const sellerIdentifierSchema = z
+  .string()
+  .trim()
+  .optional()
+  .or(z.literal("").transform(() => undefined))
+  .refine(
+    (value) => {
+      if (!value) {
+        return true
+      }
 
-const rupiahAmountSchema = z.preprocess((value) => {
-  if (typeof value === "string") {
-    const normalized = value.replace(/[^\d]/g, "")
-    return normalized.length > 0 ? normalized : undefined
-  }
+      return (
+        z.string().uuid().safeParse(value).success ||
+        z.string().email().safeParse(value).success
+      )
+    },
+    {
+      message: "Seller harus berupa email valid atau UUID profil.",
+    },
+  )
 
-  return value
-}, z.coerce.bigint())
+const rupiahAmountSchema = z.preprocess(
+  (value) => parseRupiahAmount(value) ?? undefined,
+  z.bigint({
+    error: "Nominal transaksi wajib diisi.",
+  }),
+)
 
 const createTransactionSchema = z.object({
-  title: z.string().trim().min(3).max(160),
-  description: z.string().trim().max(2000).optional(),
-  amount: rupiahAmountSchema,
-  sellerId: z
+  title: z
     .string()
     .trim()
-    .uuid()
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
-  feePayer: feePayerSchema,
+    .min(3, "Judul minimal 3 karakter.")
+    .max(160, "Judul maksimal 160 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "Deskripsi maksimal 2000 karakter.")
+    .optional(),
+  amount: rupiahAmountSchema,
+  sellerIdentifier: sellerIdentifierSchema,
+  feePayer: z.enum(FEE_PAYERS).default("buyer"),
   deadlineAt: z
     .string()
     .trim()
@@ -60,6 +80,10 @@ export type CreateTransactionResult =
 
 function normalizeDescription(value: string | undefined) {
   return value && value.length > 0 ? value : undefined
+}
+
+function formatValidationError(error: z.ZodError) {
+  return error.issues[0]?.message ?? "Data transaksi tidak valid."
 }
 
 function normalizeDeadline(value: string | undefined) {
@@ -108,6 +132,42 @@ async function generateUniqueTransactionCode(
   throw new Error("Gagal membuat kode transaksi unik.")
 }
 
+async function resolveSellerId(
+  tx: Prisma.TransactionClient,
+  sellerIdentifier: string | undefined,
+) {
+  if (!sellerIdentifier) {
+    return undefined
+  }
+
+  const seller = z.string().uuid().safeParse(sellerIdentifier).success
+    ? await tx.profile.findUnique({
+        where: {
+          id: sellerIdentifier,
+        },
+        select: {
+          id: true,
+        },
+      })
+    : await tx.profile.findFirst({
+        where: {
+          email: {
+            equals: sellerIdentifier,
+            mode: "insensitive",
+          },
+        },
+        select: {
+          id: true,
+        },
+      })
+
+  if (!seller) {
+    throw new Error("Profil penjual tidak ditemukan.")
+  }
+
+  return seller.id
+}
+
 export async function createTransaction(
   input: unknown,
 ): Promise<CreateTransactionResult> {
@@ -125,24 +185,18 @@ export async function createTransaction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Data transaksi tidak valid.",
+      error: formatValidationError(parsed.error),
     }
   }
 
   try {
     const buyerId = claims.sub
 
-    if (parsed.data.sellerId && parsed.data.sellerId === buyerId) {
-      return {
-        ok: false,
-        error: "Pembeli dan penjual tidak boleh sama.",
-      }
-    }
-
     const feeQuote = await calculateTransactionFee(
       parsed.data.amount,
       parsed.data.feePayer,
     )
+    const email = typeof claims.email === "string" ? claims.email : undefined
 
     const transaction = await prisma.$transaction(async (tx) => {
       await tx.profile.upsert({
@@ -151,33 +205,35 @@ export async function createTransaction(
         },
         create: {
           id: buyerId,
-          email:
-            typeof claims.email === "string" ? claims.email : undefined,
+          email,
           role: UserRole.buyer,
         },
         update: {
-          email:
-            typeof claims.email === "string" ? claims.email : undefined,
+          email,
         },
       })
 
-      if (parsed.data.sellerId) {
-        const seller = await tx.profile.findUnique({
-          where: {
-            id: parsed.data.sellerId,
-          },
-          select: {
-            id: true,
-          },
-        })
+      const sellerId = await resolveSellerId(tx, parsed.data.sellerIdentifier)
 
-        if (!seller) {
-          throw new Error("Profil penjual tidak ditemukan.")
+      if (sellerId && sellerId === buyerId) {
+        throw new Error("Pembeli dan penjual tidak boleh sama.")
+      }
+
+      const buyerProfile = await tx.profile.findUnique({
+        where: {
+          id: buyerId,
+        },
+        select: {
+          id: true,
         }
+      })
+
+      if (!buyerProfile) {
+        throw new Error("Profil pembeli tidak ditemukan.")
       }
 
       const code = await generateUniqueTransactionCode(tx)
-      const status = parsed.data.sellerId
+      const status = sellerId
         ? TransactionStatus.pending_seller_acceptance
         : TransactionStatus.draft
 
@@ -185,7 +241,7 @@ export async function createTransaction(
         data: {
           code,
           buyerId,
-          sellerId: parsed.data.sellerId,
+          sellerId,
           title: parsed.data.title,
           description: normalizeDescription(parsed.data.description),
           amount: feeQuote.amount,
@@ -197,8 +253,9 @@ export async function createTransaction(
           events: {
             create: {
               actorId: buyerId,
-              eventType: "transaction.created",
+              eventType: "transaction_created",
               metadata: {
+                code,
                 amount: feeQuote.amount.toString(),
                 feeAmount: feeQuote.feeAmount.toString(),
                 buyerFeeAmount: feeQuote.buyerFeeAmount.toString(),
@@ -245,8 +302,8 @@ export async function createTransactionFormAction(formData: FormData) {
     title: formData.get("title"),
     description: formData.get("description"),
     amount: formData.get("amount"),
-    sellerId: formData.get("sellerId"),
-    feePayer: formData.get("feePayer") ?? FeePayer.buyer,
+    sellerIdentifier: formData.get("sellerIdentifier"),
+    feePayer: formData.get("feePayer") ?? "buyer",
     deadlineAt: formData.get("deadlineAt"),
   })
 
