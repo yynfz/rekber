@@ -54,6 +54,7 @@ const rupiahAmountSchema = z.preprocess(
 )
 
 const createTransactionSchema = z.object({
+  mode: z.enum(["buyer", "seller"]).default("buyer"),
   title: z
     .string()
     .trim()
@@ -208,7 +209,7 @@ export async function createTransaction(
     const email = typeof claims.email === "string" ? claims.email : undefined
 
     const transaction = await prisma.$transaction(async (tx) => {
-      await tx.profile.upsert({
+      const currentProfile = await tx.profile.upsert({
         where: {
           id: buyerId,
         },
@@ -220,36 +221,42 @@ export async function createTransaction(
         update: {
           email,
         },
+        select: {
+          id: true,
+          role: true,
+        },
       })
 
-      const sellerId = await resolveSellerId(tx, parsed.data.sellerIdentifier)
+      const isSellerInvoice = parsed.data.mode === "seller"
 
-      if (sellerId && sellerId === buyerId) {
+      if (
+        isSellerInvoice &&
+        currentProfile.role !== UserRole.buyer_seller &&
+        currentProfile.role !== UserRole.admin &&
+        currentProfile.role !== UserRole.super_admin
+      ) {
+        throw new Error(
+          "Ajukan role buyer & seller terlebih dahulu melalui Pengaturan.",
+        )
+      }
+
+      const sellerId = isSellerInvoice
+        ? currentProfile.id
+        : await resolveSellerId(tx, parsed.data.sellerIdentifier)
+
+      if (!isSellerInvoice && sellerId && sellerId === buyerId) {
         throw new Error("Pembeli (buyer) dan penjual (seller) tidak boleh sama.")
       }
 
-      const buyerProfile = await tx.profile.findUnique({
-        where: {
-          id: buyerId,
-        },
-        select: {
-          id: true,
-        }
-      })
-
-      if (!buyerProfile) {
-        throw new Error("Profil pembeli tidak ditemukan.")
-      }
-
       const code = await generateUniqueTransactionCode(tx)
-      const status = sellerId
+      const status = sellerId && !isSellerInvoice
         ? TransactionStatus.pending_seller_acceptance
         : TransactionStatus.draft
 
       const created = await tx.transaction.create({
         data: {
           code,
-          buyerId,
+          buyerId: isSellerInvoice ? undefined : buyerId,
           sellerId,
           title: parsed.data.title,
           description: normalizeDescription(parsed.data.description),
@@ -273,6 +280,7 @@ export async function createTransaction(
                 sellerReceivableAmount:
                   feeQuote.sellerReceivableAmount.toString(),
                 feePayer: feeQuote.feePayer,
+                mode: parsed.data.mode,
                 status,
               },
             },
@@ -307,7 +315,9 @@ export async function createTransaction(
 }
 
 export async function createTransactionFormAction(formData: FormData) {
+  const mode = formData.get("mode") ?? "buyer"
   const result = await createTransaction({
+    mode,
     title: formData.get("title"),
     description: formData.get("description"),
     amount: formData.get("amount"),
@@ -317,7 +327,9 @@ export async function createTransactionFormAction(formData: FormData) {
   })
 
   if (!result.ok) {
-    redirect(`/transactions/new?error=${encodeURIComponent(result.error)}`)
+    redirect(
+      `/transactions/new?mode=${encodeURIComponent(String(mode))}&error=${encodeURIComponent(result.error)}`,
+    )
   }
 
   redirect(`/transactions/${result.transactionId}`)

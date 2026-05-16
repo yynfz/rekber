@@ -1,7 +1,7 @@
 import Link from "next/link"
-import { Plus, ReceiptText } from "lucide-react"
+import { ReceiptText } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { NewTransactionGuide } from "@/app/(dashboard)/transactions/new-transaction-guide"
 import {
   Card,
   CardContent,
@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { requireUser } from "@/lib/auth"
+import { getCurrentProfile } from "@/lib/profile"
 import { prisma } from "@/lib/prisma"
 
 function formatRupiah(value: bigint) {
@@ -26,6 +27,7 @@ function formatStatus(status: string) {
 
 export default async function TransactionsPage() {
   const claims = await requireUser()
+  const profile = await getCurrentProfile(claims)
   const transactions = await prisma.transaction.findMany({
     where: {
       OR: [
@@ -63,12 +65,7 @@ export default async function TransactionsPage() {
             Daftar transaksi pembeli dan penjual
           </p>
         </div>
-        <Button asChild>
-          <Link href="/transactions/new">
-            <Plus />
-            Baru
-          </Link>
-        </Button>
+        <NewTransactionGuide role={profile?.role ?? "buyer"} />
       </div>
       <Card>
         <CardHeader>
@@ -97,7 +94,9 @@ export default async function TransactionsPage() {
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {transaction.code} ·{" "}
-                      {transaction.buyerId === claims.sub ? "Pembeli (buyer)" : "Penjual (seller)"}
+                      {transaction.buyerId === claims.sub
+                        ? "Pembeli (buyer)"
+                        : "Penjual (seller)"}
                     </p>
                   </div>
                   <div className="grid gap-1 text-sm md:text-right">

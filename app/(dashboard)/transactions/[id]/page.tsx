@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card"
 import { requireUser } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { InvoiceShareActions } from "@/app/(dashboard)/transactions/[id]/invoice-share-actions"
 
 function formatRupiah(value: bigint) {
   return new Intl.NumberFormat("id-ID", {
@@ -67,6 +68,8 @@ export default async function TransactionDetailPage({
   if (!transaction) {
     notFound()
   }
+  const isSellerInvoice =
+    transaction.sellerId === claims.sub && transaction.buyerId === null
 
   return (
     <>
@@ -94,6 +97,20 @@ export default async function TransactionDetailPage({
           </Card>
         ))}
       </section>
+      {isSellerInvoice ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Link invoice</CardTitle>
+            <CardDescription>
+              Bagikan link ini kepada pembeli agar mereka dapat melihat detail
+              invoice dan melanjutkan pembayaran saat fitur pembayaran siap.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InvoiceShareActions code={transaction.code} title={transaction.title} />
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>Para pihak</CardTitle>
@@ -105,7 +122,9 @@ export default async function TransactionDetailPage({
           <div className="rounded-md border bg-background p-4">
             <p className="text-xs uppercase text-muted-foreground">Pembeli</p>
             <p className="mt-2 font-medium">
-              {transaction.buyer.fullName ?? transaction.buyer.email ?? transaction.buyerId}
+              {transaction.buyer?.fullName ??
+                transaction.buyer?.email ??
+                "Belum ditentukan"}
             </p>
           </div>
           <div className="rounded-md border bg-background p-4">

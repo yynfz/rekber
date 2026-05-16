@@ -19,6 +19,7 @@ import {
 
 type TransactionFormProps = {
   error?: string
+  mode: "buyer" | "seller"
 }
 
 const feePayerLabels: Record<FeePayerValue, string> = {
@@ -41,18 +42,19 @@ function formatRupiah(value: bigint) {
   }).format(value)
 }
 
-function SubmitButton() {
+function SubmitButton({ mode }: { mode: "buyer" | "seller" }) {
   const { pending } = useFormStatus()
+  const label = mode === "seller" ? "Buat invoice" : "Simpan transaksi"
 
   return (
     <Button type="submit" className="w-full sm:w-fit" disabled={pending}>
       <Plus />
-      {pending ? "Menyimpan..." : "Simpan transaksi"}
+      {pending ? "Menyimpan..." : label}
     </Button>
   )
 }
 
-export function TransactionForm({ error }: TransactionFormProps) {
+export function TransactionForm({ error, mode }: TransactionFormProps) {
   const [amountInput, setAmountInput] = useState("")
   const [feePayer, setFeePayer] = useState<FeePayerValue>("buyer")
 
@@ -89,6 +91,7 @@ export function TransactionForm({ error }: TransactionFormProps) {
           {error}
         </p>
       ) : null}
+      <input name="mode" type="hidden" value={mode} />
       <div className="grid gap-2">
         <Label htmlFor="title">Item Barang/Jasa</Label>
         <Input
@@ -177,24 +180,34 @@ export function TransactionForm({ error }: TransactionFormProps) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="sellerIdentifier">Penjual (seller)</Label>
-          <Input
-            id="sellerIdentifier"
-            name="sellerIdentifier"
-            placeholder="Email atau username penjual (seller)"
-          />
-          <p className="text-xs text-muted-foreground">
-            Contoh: toko_botol123@gmail.com atau nama_toko. Kosongkan untuk membuat
-            draft transaksi.
-          </p>
-        </div>
+        {mode === "buyer" ? (
+          <div className="grid gap-2">
+            <Label htmlFor="sellerIdentifier">Penjual (seller)</Label>
+            <Input
+              id="sellerIdentifier"
+              name="sellerIdentifier"
+              placeholder="Email atau username penjual (seller)"
+            />
+            <p className="text-xs text-muted-foreground">
+              Contoh: toko_botol123@gmail.com atau nama_toko. Kosongkan untuk
+              membuat draft transaksi.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-2 rounded-md border bg-secondary/40 p-4">
+            <p className="text-sm font-medium">Invoice tanpa pembeli</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Setelah disimpan, Anda akan mendapatkan link invoice yang bisa
+              disalin atau dibagikan lewat WhatsApp kepada pembeli.
+            </p>
+          </div>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="deadlineAt">Deadline</Label>
           <Input id="deadlineAt" name="deadlineAt" type="datetime-local" />
         </div>
       </div>
-      <SubmitButton />
+      <SubmitButton mode={mode} />
     </form>
   )
 }
