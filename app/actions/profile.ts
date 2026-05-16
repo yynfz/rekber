@@ -65,6 +65,59 @@ export async function updateProfile(formData: FormData) {
   redirect("/settings?success=profile")
 }
 
+export async function claimSellerRole() {
+  const claims = await getCurrentUserClaims()
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  const profile = await prisma.profile.findUnique({
+    where: {
+      id: claims.sub,
+    },
+    select: {
+      isVerified: true,
+      role: true,
+    },
+  })
+
+  if (
+    profile?.role === UserRole.admin ||
+    profile?.role === UserRole.super_admin
+  ) {
+    redirectWithSettingsError("Akun admin tidak perlu mengajukan role seller.")
+  }
+
+  if (profile?.role === UserRole.seller) {
+    redirect(
+      profile.isVerified
+        ? "/settings?success=seller_verified"
+        : "/settings?success=seller_claim",
+    )
+  }
+
+  await prisma.profile.upsert({
+    where: {
+      id: claims.sub,
+    },
+    create: {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : undefined,
+      role: UserRole.seller,
+      isVerified: false,
+    },
+    update: {
+      role: UserRole.seller,
+      isVerified: false,
+    },
+  })
+
+  revalidatePath("/settings")
+  revalidatePath("/dashboard")
+  redirect("/settings?success=seller_claim")
+}
+
 export async function setUsername(formData: FormData) {
   const claims = await getCurrentUserClaims()
 

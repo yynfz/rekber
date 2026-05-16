@@ -1,6 +1,6 @@
-import { AtSign, UserRound } from "lucide-react"
+import { AtSign, Clock3, Store, UserRound } from "lucide-react"
 
-import { setUsername } from "@/app/actions/profile"
+import { claimSellerRole, setUsername } from "@/app/actions/profile"
 import { ProfileNameEditor } from "@/app/(dashboard)/settings/profile-name-editor"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,6 +45,16 @@ export default async function SettingsPage({
               Profil berhasil diperbarui.
             </p>
           ) : null}
+          {params.success === "seller_claim" ? (
+            <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
+              Pengajuan seller berhasil dikirim dan menunggu persetujuan admin.
+            </p>
+          ) : null}
+          {params.success === "seller_verified" ? (
+            <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
+              Akun Anda sudah berstatus seller terverifikasi.
+            </p>
+          ) : null}
           <div className="rounded-md border bg-background p-4">
             <div className="flex items-start justify-between gap-4">
               <div className="flex min-w-0 items-start gap-4">
@@ -62,9 +72,27 @@ export default async function SettingsPage({
                     Username:{" "}
                     {profile?.username ? `@${profile.username}` : "Belum dibuat"}
                   </p>
-                  <p className="capitalize text-muted-foreground">
-                    Role: {profile?.role.replace("_", " ") ?? "buyer"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                    <span className="capitalize">
+                      Role: {profile?.role.replace("_", " ") ?? "buyer"}
+                    </span>
+                    {profile?.role === "seller" ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                        <Clock3 className="size-3" />
+                        {profile.isVerified
+                          ? "Seller terverifikasi"
+                          : "Menunggu persetujuan admin"}
+                      </span>
+                    ) : null}
+                    {(!profile || profile.role === "buyer") ? (
+                      <form action={claimSellerRole}>
+                        <Button type="submit" variant="outline" size="sm">
+                          <Store />
+                          Ajukan seller
+                        </Button>
+                      </form>
+                    ) : null}
+                  </div>
                 </div>
               </div>
               <ProfileNameEditor fullName={profile?.fullName} />
