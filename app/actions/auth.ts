@@ -5,7 +5,6 @@ import { z } from "zod"
 
 import { prisma } from "@/lib/prisma"
 import { createClient } from "@/lib/supabase/server"
-import { normalizeUsername, USERNAME_HELP, USERNAME_PATTERN } from "@/lib/username"
 import { UserRole } from "@/prisma/generated/client/client"
 
 const authSchema = z.object({
@@ -15,10 +14,6 @@ const authSchema = z.object({
 
 const signUpSchema = authSchema.extend({
   fullName: z.string().trim().min(2).max(120),
-  username: z
-    .string()
-    .transform(normalizeUsername)
-    .refine((value) => USERNAME_PATTERN.test(value), USERNAME_HELP),
 })
 
 function redirectWithAuthError(path: string, error: string): never {
@@ -48,7 +43,6 @@ export async function signInWithPassword(formData: FormData) {
 export async function signUpWithPassword(formData: FormData) {
   const parsed = signUpSchema.safeParse({
     fullName: formData.get("fullName"),
-    username: formData.get("username"),
     email: formData.get("email"),
     password: formData.get("password"),
   })
@@ -58,19 +52,6 @@ export async function signUpWithPassword(formData: FormData) {
       "/register",
       parsed.error.issues[0]?.message ?? "Data registrasi tidak valid.",
     )
-  }
-
-  const existingUsername = await prisma.profile.findUnique({
-    where: {
-      username: parsed.data.username,
-    },
-    select: {
-      id: true,
-    },
-  })
-
-  if (existingUsername) {
-    redirectWithAuthError("/register", "Username sudah digunakan.")
   }
 
   const supabase = await createClient()
@@ -92,22 +73,11 @@ export async function signUpWithPassword(formData: FormData) {
         id: data.user.id,
         email: parsed.data.email,
         fullName: parsed.data.fullName,
-        username: parsed.data.username,
         role: UserRole.buyer,
       },
       update: {
         email: parsed.data.email,
         fullName: parsed.data.fullName,
-      },
-    })
-
-    await prisma.profile.updateMany({
-      where: {
-        id: data.user.id,
-        username: null,
-      },
-      data: {
-        username: parsed.data.username,
       },
     })
   }

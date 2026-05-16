@@ -86,7 +86,7 @@ export async function claimSellerRole() {
     profile?.role === UserRole.admin ||
     profile?.role === UserRole.super_admin
   ) {
-    redirectWithSettingsError("Akun admin tidak perlu mengajukan role seller.")
+    redirectWithSettingsError("Akun admin tidak perlu mengajukan role penjual (seller).")
   }
 
   if (profile?.role === UserRole.buyer_seller) {

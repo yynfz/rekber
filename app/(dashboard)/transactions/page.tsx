@@ -97,7 +97,7 @@ export default async function TransactionsPage() {
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {transaction.code} ·{" "}
-                      {transaction.buyerId === claims.sub ? "Pembeli" : "Seller"}
+                      {transaction.buyerId === claims.sub ? "Pembeli (buyer)" : "Penjual (seller)"}
                     </p>
                   </div>
                   <div className="grid gap-1 text-sm md:text-right">

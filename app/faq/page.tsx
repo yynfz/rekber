@@ -9,15 +9,15 @@ const faqs = [
   ],
   [
     "Apa yang terjadi jika barang tidak sesuai?",
-    "Pembeli atau seller dapat membuka sengketa. Admin meninjau bukti, riwayat event, pembayaran, dan status transaksi.",
+    "Pembeli (buyer) atau penjual (seller) dapat membuka sengketa. Admin meninjau bukti, riwayat event, pembayaran, dan status transaksi.",
   ],
   [
-    "Apakah seller bisa melihat transaksi?",
-    "Seller dapat melihat transaksi saat profilnya terkait sebagai seller pada transaksi tersebut.",
+    "Apakah penjual (seller) bisa melihat transaksi?",
+    "Penjual (seller) dapat melihat transaksi saat profilnya terkait sebagai penjual (seller) pada transaksi tersebut.",
   ],
   [
     "Apakah data aman dari akses publik?",
-    "RLS sudah aktif di Supabase sehingga akses Data API dibatasi oleh user, partisipasi transaksi, dan peran admin.",
+    "Data transaksi hanya dapat diakses oleh pihak yang terlibat dan tim yang berwenang untuk membantu proses verifikasi atau penyelesaian sengketa.",
   ],
 ]
 
@@ -31,7 +31,7 @@ export default function FaqPage() {
         <div>
           <h1 className="text-4xl font-semibold tracking-normal">FAQ</h1>
           <p className="mt-4 text-muted-foreground">
-            Jawaban singkat untuk alur escrow, biaya, keamanan, dan sengketa.
+            Jawaban singkat untuk alur rekber (escrow), biaya, keamanan, dan sengketa.
           </p>
         </div>
         <div className="grid gap-3">

@@ -42,7 +42,7 @@ const sellerIdentifierSchema = z
       )
     },
     {
-      message: "Seller harus berupa email atau username valid.",
+      message: "Penjual (seller) harus berupa email atau username valid.",
     },
   )
 
@@ -171,7 +171,7 @@ async function resolveSellerId(
       })
 
   if (!seller) {
-    throw new Error("Profil penjual tidak ditemukan.")
+    throw new Error("Profil penjual (seller) tidak ditemukan.")
   }
 
   return seller.id
@@ -225,7 +225,7 @@ export async function createTransaction(
       const sellerId = await resolveSellerId(tx, parsed.data.sellerIdentifier)
 
       if (sellerId && sellerId === buyerId) {
-        throw new Error("Pembeli dan penjual tidak boleh sama.")
+        throw new Error("Pembeli (buyer) dan penjual (seller) tidak boleh sama.")
       }
 
       const buyerProfile = await tx.profile.findUnique({

@@ -24,15 +24,15 @@ import {
 const steps = [
   {
     title: "Buat kesepakatan",
-    text: "Pembeli mencatat barang, nominal, seller, deadline, dan pembagian biaya.",
+    text: "Pembeli mencatat barang, nominal, penjual (seller), deadline, dan pembagian biaya.",
   },
   {
     title: "Dana ditahan",
-    text: "Pembayaran diverifikasi sebelum seller mengirim barang atau menyerahkan akses.",
+    text: "Pembayaran diverifikasi sebelum penjual (seller) mengirim barang atau menyerahkan akses (jasa/produk digital).",
   },
   {
     title: "Rilis setelah aman",
-    text: "Dana dicairkan ke seller setelah pembeli menerima barang sesuai mufakat.",
+    text: "Dana dicairkan ke penjual (seller) setelah pembeli (buyer) menerima barang sesuai kesepakatan.",
   },
 ]
 
@@ -40,7 +40,7 @@ const benefits = [
   {
     title: "Untuk pembeli",
     icon: WalletCards,
-    items: ["Dana tidak langsung masuk ke seller", "Riwayat transaksi jelas", "Ada jalur sengketa"],
+    items: ["Dana tidak langsung masuk ke penjual (seller)", "Riwayat transaksi jelas", "Ada jalur sengketa"],
   },
   {
     title: "Untuk penjual",
@@ -88,7 +88,7 @@ export default function HomePage() {
           <div className="max-w-2xl">
             <p className="mb-4 inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1 text-sm text-muted-foreground">
               <LockKeyhole className="size-4 text-primary" />
-              Escrow transaksi online untuk Indonesia
+              Rekber (Escrow) transaksi online untuk Indonesia
             </p>
             <h1 className="text-4xl font-semibold tracking-normal text-foreground sm:text-5xl">
               Rekber Mufakat

@@ -1,6 +1,7 @@
-import { AtSign, Clock3, Store, UserRound } from "lucide-react"
+import { AtSign, Clock3, UserRound } from "lucide-react"
 
-import { claimSellerRole, setUsername } from "@/app/actions/profile"
+import { setUsername } from "@/app/actions/profile"
+import { ClaimBuyerSellerDialog } from "@/app/(dashboard)/settings/claim-buyer-seller-dialog"
 import { ProfileNameEditor } from "@/app/(dashboard)/settings/profile-name-editor"
 import { Button } from "@/components/ui/button"
 import {
@@ -55,12 +56,12 @@ export default async function SettingsPage({
           ) : null}
           {params.success === "buyer_seller_claim" ? (
             <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
-              Pengajuan seller berhasil dikirim dan menunggu persetujuan admin.
+              Pengajuan akun pembeli (buyer) & penjual (seller) berhasil dikirim dan menunggu persetujuan admin.
             </p>
           ) : null}
           {params.success === "buyer_seller_verified" ? (
             <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
-              Akun Anda sudah berstatus buyer & seller terverifikasi.
+              Akun Anda sudah berstatus pembeli (buyer) & penjual (seller) terverifikasi.
             </p>
           ) : null}
           <div className="rounded-md border bg-background p-4">
@@ -93,12 +94,7 @@ export default async function SettingsPage({
                       </span>
                     ) : null}
                     {(!profile || profile.role === "buyer") ? (
-                      <form action={claimSellerRole}>
-                        <Button type="submit" variant="outline" size="sm">
-                          <Store />
-                          Ajukan seller
-                        </Button>
-                      </form>
+                      <ClaimBuyerSellerDialog />
                     ) : null}
                   </div>
                 </div>
@@ -110,9 +106,9 @@ export default async function SettingsPage({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Username seller</CardTitle>
+          <CardTitle>Username penjual (seller)</CardTitle>
           <CardDescription>
-            Username dipakai agar pembeli bisa memilih seller dengan mudah.
+            Username dipakai agar pembeli bisa memilih penjual (seller) dengan mudah.
           </CardDescription>
         </CardHeader>
         <CardContent>

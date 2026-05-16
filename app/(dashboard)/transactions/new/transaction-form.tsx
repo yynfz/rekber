@@ -178,14 +178,14 @@ export function TransactionForm({ error }: TransactionFormProps) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2">
-          <Label htmlFor="sellerIdentifier">Seller</Label>
+          <Label htmlFor="sellerIdentifier">Penjual (seller)</Label>
           <Input
             id="sellerIdentifier"
             name="sellerIdentifier"
-            placeholder="Email atau username seller"
+            placeholder="Email atau username penjual (seller)"
           />
           <p className="text-xs text-muted-foreground">
-            Contoh: seller@email.com atau nama_toko. Kosongkan untuk membuat
+            Contoh: toko_botol123@gmail.com atau nama_toko. Kosongkan untuk membuat
             draft transaksi.
           </p>
         </div>

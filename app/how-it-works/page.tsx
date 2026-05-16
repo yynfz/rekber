@@ -4,9 +4,9 @@ import { ArrowRight, BadgeCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const steps = [
-  "Pembeli membuat transaksi dan menyepakati detail dengan seller.",
+  "Pembeli membuat transaksi dan menyepakati detail dengan penjual (seller).",
   "Dana dibayarkan dan diverifikasi sebelum barang dikirim.",
-  "Seller mengirim barang atau akses sesuai kesepakatan.",
+  "Penjual (seller) mengirim barang atau akses sesuai kesepakatan.",
   "Dana dirilis setelah pembeli menerima hasil transaksi.",
 ]
 
