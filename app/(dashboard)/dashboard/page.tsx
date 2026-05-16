@@ -101,7 +101,7 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-normal">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Ringkasan operasional transaksi rekber.
+            Ringkasan operasional transaksi rekber
           </p>
         </div>
         <Button asChild>

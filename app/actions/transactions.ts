@@ -57,8 +57,8 @@ const createTransactionSchema = z.object({
   title: z
     .string()
     .trim()
-    .min(3, "Judul minimal 3 karakter.")
-    .max(160, "Judul maksimal 160 karakter."),
+    .min(3, "Item Barang/Jasa minimal 3 karakter.")
+    .max(160, "Item Barang/Jasa maksimal 160 karakter."),
   description: z
     .string()
     .trim()

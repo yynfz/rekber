@@ -60,7 +60,7 @@ export default async function TransactionsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-normal">Transaksi</h1>
           <p className="text-sm text-muted-foreground">
-            Daftar transaksi pembeli dan penjual.
+            Daftar transaksi pembeli dan penjual
           </p>
         </div>
         <Button asChild>

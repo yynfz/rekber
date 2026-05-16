@@ -90,7 +90,7 @@ export function TransactionForm({ error }: TransactionFormProps) {
         </p>
       ) : null}
       <div className="grid gap-2">
-        <Label htmlFor="title">Judul</Label>
+        <Label htmlFor="title">Item Barang/Jasa</Label>
         <Input
           id="title"
           name="title"

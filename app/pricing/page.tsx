@@ -4,7 +4,8 @@ import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const tiers = [
-  ["Rp25.000 - Rp100.000", "Gratis"],
+  ["Rp10.000 - Rp30.000", "Rp1.000"],
+  ["Rp30.001 - Rp100.000", "Rp2.000"],
   ["Rp100.001 - Rp250.000", "Rp5.000"],
   ["Rp250.001 - Rp500.000", "Rp7.500"],
   ["Rp500.001 - Rp1.500.000", "Rp10.000"],
@@ -16,6 +17,7 @@ const tiers = [
   ["Rp25.000.001 - Rp50.000.000", "Rp125.000"],
   ["Rp50.000.001 - Rp75.000.000", "Rp150.000"],
   ["Rp75.000.001 - Rp100.000.000", "Rp200.000"],
+  ["> Rp100.000.000", "0,2% maksimal Rp500.000"],
 ]
 
 export default function PricingPage() {

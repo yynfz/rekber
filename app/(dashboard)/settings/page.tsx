@@ -38,7 +38,7 @@ export default async function SettingsPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-normal">Pengaturan</h1>
         <p className="text-sm text-muted-foreground">
-          Profil akun dan preferensi dasar.
+          Profil akun dan preferensi
         </p>
       </div>
       <Card>

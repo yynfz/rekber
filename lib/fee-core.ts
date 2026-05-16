@@ -1,4 +1,4 @@
-export const MIN_TRANSACTION_AMOUNT = 25_000n
+export const MIN_TRANSACTION_AMOUNT = 10_000n
 export const LARGE_TRANSACTION_THRESHOLD = 100_000_000n
 export const LARGE_TRANSACTION_FEE_CAP = 500_000n
 
@@ -25,10 +25,16 @@ export type FeeQuote = {
 
 export const MVP_FEE_TIERS = [
   {
-    code: "rekber_025k_100k",
-    minAmount: 25_000n,
+    code: "rekber_010k_030k",
+    minAmount: 10_000n,
+    maxAmount: 30_000n,
+    feeAmount: 1_000n,
+  },
+  {
+    code: "rekber_030k_100k",
+    minAmount: 30_001n,
     maxAmount: 100_000n,
-    feeAmount: 0n,
+    feeAmount: 2_000n,
   },
   {
     code: "rekber_100k_250k",
@@ -172,7 +178,7 @@ export function quoteFeeFromTiers(
   tiers: readonly FeeTier[] = MVP_FEE_TIERS,
 ) {
   if (amount < MIN_TRANSACTION_AMOUNT) {
-    throw new Error("Minimum transaction amount is Rp25.000")
+    throw new Error("Minimum transaction amount is Rp10.000")
   }
 
   const rule = findFeeTier(amount, tiers)

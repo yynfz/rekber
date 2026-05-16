@@ -14,7 +14,7 @@ export default function PayoutsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-normal">Payout</h1>
         <p className="text-sm text-muted-foreground">
-          Rilis dana kepada penjual setelah transaksi selesai.
+          Rilis dana kepada penjual setelah transaksi selesai dan terverifikasi
         </p>
       </div>
       <Card>

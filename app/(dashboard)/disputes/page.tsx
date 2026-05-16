@@ -14,7 +14,7 @@ export default function DisputesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-normal">Sengketa</h1>
         <p className="text-sm text-muted-foreground">
-          Kelola komplain transaksi dan keputusan resolusi.
+          Kelola komplain transaksi dan keputusan resolusi sengketa
         </p>
       </div>
       <Card>

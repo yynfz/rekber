@@ -20,6 +20,16 @@ test("calculates buyer-paid MVP fee tier", () => {
   assert.equal(quote.sellerReceivableAmount, 250_000n)
 })
 
+test("calculates the first two low-value paid fee tiers", () => {
+  const firstTier = quoteFeeFromTiers(30_000n, "buyer")
+  const secondTier = quoteFeeFromTiers(30_001n, "buyer")
+
+  assert.equal(firstTier.feeAmount, 1_000n)
+  assert.equal(firstTier.totalAmount, 31_000n)
+  assert.equal(secondTier.feeAmount, 2_000n)
+  assert.equal(secondTier.totalAmount, 32_001n)
+})
+
 test("splits odd fees in favor of buyer payable rounding", () => {
   const quote = calculatePayableAmounts(500_000n, 7_501n, "split")
 
@@ -42,7 +52,7 @@ test("uses large transaction fallback at 0.2 percent capped at Rp500.000", () =>
 
 test("rejects amounts below the minimum", () => {
   assert.throws(
-    () => quoteFeeFromTiers(24_999n, "buyer"),
+    () => quoteFeeFromTiers(9_999n, "buyer"),
     /Minimum transaction amount/,
   )
 })

@@ -14,13 +14,14 @@ export default function PaymentsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-normal">Pembayaran</h1>
         <p className="text-sm text-muted-foreground">
-          Verifikasi dana masuk dan bukti transfer.
+          Verifikasi dana masuk dan bukti transfer
         </p>
       </div>
       <Card>
         <CardHeader>
           <CardTitle>Daftar pembayaran</CardTitle>
           <CardDescription>
+            {/* TODO: Payment gateway dan upload bukti akan ditambahkan setelah fondasi siap. */}
             Payment gateway dan upload bukti akan ditambahkan setelah fondasi siap.
           </CardDescription>
         </CardHeader>

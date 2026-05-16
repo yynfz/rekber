@@ -118,7 +118,7 @@ export default function HomePage() {
             <div className="border-b px-5 py-4">
               <p className="text-sm font-medium">Transaksi RM-260516-A91F02</p>
               <p className="text-xs text-muted-foreground">
-                iPhone 15 Pro 256GB
+                iPhone 15 Pro 256GB / Jasa edit video / dll
               </p>
             </div>
             <div className="grid gap-4 p-5">
@@ -194,10 +194,10 @@ export default function HomePage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
-              ["Rp25rb - Rp100rb", "Gratis"],
-              ["Rp100rb - Rp250rb", "Rp5.000"],
-              ["Rp250rb - Rp500rb", "Rp7.500"],
-              ["Rp500rb - Rp1,5jt", "Rp10.000"],
+              ["Rp10rb - Rp30rb", "Rp1rb"],
+              ["Rp30rb - Rp100rb", "Rp2rb"],
+              ["Rp100rb - Rp250rb", "Rp5rb"],
+              ["> Rp100jt", "0,2%, maksimal Rp500rb"],
             ].map(([range, fee]) => (
               <div
                 key={range}
