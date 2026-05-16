@@ -1,7 +1,7 @@
-import { ArrowRight, Banknote, HandCoins, LifeBuoy, ReceiptText } from "lucide-react"
+import { Banknote, HandCoins, LifeBuoy, ReceiptText } from "lucide-react"
 import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
+import { NewTransactionGuide } from "@/app/(dashboard)/transactions/new-transaction-guide"
 import {
   Card,
   CardContent,
@@ -10,11 +10,13 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { requireUser } from "@/lib/auth"
+import { getCurrentProfile } from "@/lib/profile"
 import { prisma } from "@/lib/prisma"
 import { PaymentStatus, PayoutStatus, DisputeStatus } from "@/prisma/generated/client/client"
 
 export default async function DashboardPage() {
   const claims = await requireUser()
+  const profile = await getCurrentProfile(claims)
   const participantWhere = {
     OR: [
       {
@@ -104,12 +106,7 @@ export default async function DashboardPage() {
             Ringkasan operasional transaksi rekber
           </p>
         </div>
-        <Button asChild>
-          <Link href="/transactions/new">
-            Buat transaksi
-            <ArrowRight />
-          </Link>
-        </Button>
+        <NewTransactionGuide role={profile?.role ?? "buyer"} />
       </div>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {summaries.map((summary) => {
