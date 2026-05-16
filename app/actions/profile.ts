@@ -16,8 +16,53 @@ const usernameSchema = z.object({
     .refine((value) => USERNAME_PATTERN.test(value), USERNAME_HELP),
 })
 
+const profileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Nama minimal 2 karakter.")
+    .max(120, "Nama maksimal 120 karakter."),
+})
+
 function redirectWithSettingsError(error: string): never {
   redirect(`/settings?error=${encodeURIComponent(error)}`)
+}
+
+export async function updateProfile(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  const parsed = profileSchema.safeParse({
+    fullName: formData.get("fullName"),
+  })
+
+  if (!parsed.success) {
+    redirectWithSettingsError(
+      parsed.error.issues[0]?.message ?? "Profil tidak valid.",
+    )
+  }
+
+  await prisma.profile.upsert({
+    where: {
+      id: claims.sub,
+    },
+    create: {
+      id: claims.sub,
+      email: typeof claims.email === "string" ? claims.email : undefined,
+      fullName: parsed.data.fullName,
+      role: UserRole.buyer,
+    },
+    update: {
+      fullName: parsed.data.fullName,
+    },
+  })
+
+  revalidatePath("/settings")
+  revalidatePath("/dashboard")
+  redirect("/settings?success=profile")
 }
 
 export async function setUsername(formData: FormData) {

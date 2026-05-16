@@ -1,6 +1,7 @@
 import { AtSign, UserRound } from "lucide-react"
 
 import { setUsername } from "@/app/actions/profile"
+import { ProfileNameEditor } from "@/app/(dashboard)/settings/profile-name-editor"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -35,28 +36,38 @@ export default async function SettingsPage({
         <CardHeader>
           <CardTitle>Profil</CardTitle>
           <CardDescription>
-            Data ini dibuat dari Supabase Auth dan profil aplikasi.
+            Informasi ini membantu pembeli dan penjual mengenali akun Anda.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex items-start gap-4 rounded-md border bg-background p-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <UserRound className="size-5" />
-            </div>
-            <div className="grid gap-1 text-sm">
-              <p className="font-medium">
-                {profile?.fullName ?? "Nama belum diisi"}
-              </p>
-              <p className="text-muted-foreground">
-                {profile?.email ?? claims.email ?? "Email belum tersedia"}
-              </p>
-              <p className="text-muted-foreground">
-                Username:{" "}
-                {profile?.username ? `@${profile.username}` : "Belum dibuat"}
-              </p>
-              <p className="capitalize text-muted-foreground">
-                Role: {profile?.role.replace("_", " ") ?? "buyer"}
-              </p>
+        <CardContent className="grid gap-5">
+          {params.success === "profile" ? (
+            <p className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
+              Profil berhasil diperbarui.
+            </p>
+          ) : null}
+          <div className="rounded-md border bg-background p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                  <UserRound className="size-5" />
+                </div>
+                <div className="grid min-w-0 gap-1 text-sm">
+                  <p className="font-medium">
+                    {profile?.fullName ?? "Nama belum diisi"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {profile?.email ?? claims.email ?? "Email belum tersedia"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Username:{" "}
+                    {profile?.username ? `@${profile.username}` : "Belum dibuat"}
+                  </p>
+                  <p className="capitalize text-muted-foreground">
+                    Role: {profile?.role.replace("_", " ") ?? "buyer"}
+                  </p>
+                </div>
+              </div>
+              <ProfileNameEditor fullName={profile?.fullName} />
             </div>
           </div>
         </CardContent>
@@ -65,7 +76,7 @@ export default async function SettingsPage({
         <CardHeader>
           <CardTitle>Username seller</CardTitle>
           <CardDescription>
-            Username dipakai agar pembeli bisa memilih seller tanpa UUID profil.
+            Username dipakai agar pembeli bisa memilih seller dengan mudah.
           </CardDescription>
         </CardHeader>
         <CardContent>
