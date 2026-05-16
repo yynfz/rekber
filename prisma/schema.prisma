@@ -9,7 +9,7 @@ datasource db {
 
 enum UserRole {
   buyer
-  seller
+  buyer_seller
   admin
   super_admin
 }

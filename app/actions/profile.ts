@@ -89,11 +89,11 @@ export async function claimSellerRole() {
     redirectWithSettingsError("Akun admin tidak perlu mengajukan role seller.")
   }
 
-  if (profile?.role === UserRole.seller) {
+  if (profile?.role === UserRole.buyer_seller) {
     redirect(
       profile.isVerified
-        ? "/settings?success=seller_verified"
-        : "/settings?success=seller_claim",
+        ? "/settings?success=buyer_seller_verified"
+        : "/settings?success=buyer_seller_claim",
     )
   }
 
@@ -104,18 +104,18 @@ export async function claimSellerRole() {
     create: {
       id: claims.sub,
       email: typeof claims.email === "string" ? claims.email : undefined,
-      role: UserRole.seller,
+      role: UserRole.buyer_seller,
       isVerified: false,
     },
     update: {
-      role: UserRole.seller,
+      role: UserRole.buyer_seller,
       isVerified: false,
     },
   })
 
   revalidatePath("/settings")
   revalidatePath("/dashboard")
-  redirect("/settings?success=seller_claim")
+  redirect("/settings?success=buyer_seller_claim")
 }
 
 export async function setUsername(formData: FormData) {

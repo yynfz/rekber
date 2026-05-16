@@ -53,6 +53,14 @@ const navigation = [
   },
 ]
 
+function formatRole(role: string | undefined) {
+  if (role === "buyer_seller") {
+    return "buyer & seller"
+  }
+
+  return role?.replace("_", " ") ?? "buyer"
+}
+
 export default async function DashboardLayout({
   children,
 }: {
@@ -61,7 +69,7 @@ export default async function DashboardLayout({
   const claims = await requireUser()
   const profile = await getCurrentProfile(claims)
   const displayName = profile?.fullName ?? profile?.email ?? claims.email ?? "User"
-  const displayRole = profile?.role.replace("_", " ") ?? "buyer"
+  const displayRole = formatRole(profile?.role)
 
   return (
     <div className="min-h-svh bg-background">
