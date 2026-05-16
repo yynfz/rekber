@@ -74,7 +74,7 @@ export default async function TransactionsPage() {
         <CardHeader>
           <CardTitle>Semua transaksi</CardTitle>
           <CardDescription>
-            Data transaksi akan dibaca dari Prisma pada iterasi berikutnya.
+            Pantau transaksi yang Anda buat baik sebagai pembeli (buyer) maupun sebagai penjual (seller)
           </CardDescription>
         </CardHeader>
         <CardContent>

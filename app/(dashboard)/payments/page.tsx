@@ -21,8 +21,7 @@ export default function PaymentsPage() {
         <CardHeader>
           <CardTitle>Daftar pembayaran</CardTitle>
           <CardDescription>
-            {/* TODO: Payment gateway dan upload bukti akan ditambahkan setelah fondasi siap. */}
-            Payment gateway dan upload bukti akan ditambahkan setelah fondasi siap.
+            Daftar pembayaran otomatis akan tersedia setelah payment gateway siap.
           </CardDescription>
         </CardHeader>
         <CardContent>
