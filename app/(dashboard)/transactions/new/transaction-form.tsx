@@ -182,10 +182,11 @@ export function TransactionForm({ error }: TransactionFormProps) {
           <Input
             id="sellerIdentifier"
             name="sellerIdentifier"
-            placeholder="Email seller atau UUID profil"
+            placeholder="Email atau username seller"
           />
           <p className="text-xs text-muted-foreground">
-            Kosongkan untuk membuat draft transaksi.
+            Contoh: seller@email.com atau nama_toko. Kosongkan untuk membuat
+            draft transaksi.
           </p>
         </div>
         <div className="grid gap-2">

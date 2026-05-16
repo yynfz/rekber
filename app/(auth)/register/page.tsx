@@ -44,6 +44,23 @@ export default async function RegisterPage({
             />
           </div>
           <div className="grid gap-2">
+            <Label htmlFor="username">Username</Label>
+            <Input
+              id="username"
+              name="username"
+              autoComplete="username"
+              pattern="[a-z0-9_]{3,30}"
+              placeholder="nama_toko"
+              minLength={3}
+              maxLength={30}
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              Sekali dibuat tidak bisa diubah. Gunakan huruf kecil, angka, atau
+              underscore.
+            </p>
+          </div>
+          <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"

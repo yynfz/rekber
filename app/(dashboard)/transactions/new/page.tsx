@@ -28,7 +28,7 @@ export default async function NewTransactionPage({
         <CardHeader>
           <CardTitle>Detail transaksi</CardTitle>
           <CardDescription>
-            Seller ID dapat dikosongkan untuk membuat draft.
+            Isi email atau username seller, atau kosongkan untuk membuat draft.
           </CardDescription>
         </CardHeader>
         <CardContent>

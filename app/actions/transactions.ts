@@ -10,6 +10,7 @@ import { getCurrentUserClaims } from "@/lib/auth"
 import { FEE_PAYERS, parseRupiahAmount } from "@/lib/fee-core"
 import { calculateTransactionFee } from "@/lib/fee"
 import { prisma } from "@/lib/prisma"
+import { isValidUsername, normalizeUsername } from "@/lib/username"
 import {
   type Prisma,
   TransactionStatus,
@@ -19,6 +20,15 @@ import {
 const sellerIdentifierSchema = z
   .string()
   .trim()
+  .transform((value) => {
+    if (!value) {
+      return undefined
+    }
+
+    return z.string().email().safeParse(value).success
+      ? value.toLowerCase()
+      : normalizeUsername(value)
+  })
   .optional()
   .or(z.literal("").transform(() => undefined))
   .refine(
@@ -28,12 +38,11 @@ const sellerIdentifierSchema = z
       }
 
       return (
-        z.string().uuid().safeParse(value).success ||
-        z.string().email().safeParse(value).success
+        z.string().email().safeParse(value).success || isValidUsername(value)
       )
     },
     {
-      message: "Seller harus berupa email valid atau UUID profil.",
+      message: "Seller harus berupa email atau username valid.",
     },
   )
 
@@ -140,21 +149,21 @@ async function resolveSellerId(
     return undefined
   }
 
-  const seller = z.string().uuid().safeParse(sellerIdentifier).success
-    ? await tx.profile.findUnique({
-        where: {
-          id: sellerIdentifier,
-        },
-        select: {
-          id: true,
-        },
-      })
-    : await tx.profile.findFirst({
+  const seller = z.string().email().safeParse(sellerIdentifier).success
+    ? await tx.profile.findFirst({
         where: {
           email: {
             equals: sellerIdentifier,
             mode: "insensitive",
           },
+        },
+        select: {
+          id: true,
+        },
+      })
+    : await tx.profile.findUnique({
+        where: {
+          username: sellerIdentifier,
         },
         select: {
           id: true,
