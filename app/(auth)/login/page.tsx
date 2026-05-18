@@ -2,6 +2,7 @@ import Link from "next/link"
 import { LogIn } from "lucide-react"
 
 import { signInWithPassword } from "@/app/actions/auth"
+import { PasswordField } from "@/app/(auth)/password-field"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -40,18 +41,15 @@ export default async function LoginPage({
               name="email"
               type="email"
               autoComplete="email"
+              placeholder="Contoh: sugengwaluyo.id@gmail.com"
               required
             />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
+            <PasswordField
               autoComplete="current-password"
-              minLength={8}
-              required
+              placeholder="Inputkan password Anda"
             />
           </div>
           <Button type="submit">

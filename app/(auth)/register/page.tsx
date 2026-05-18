@@ -1,7 +1,8 @@
 import Link from "next/link"
-import { UserPlus } from "lucide-react"
+import { Info, UserPlus } from "lucide-react"
 
 import { signUpWithPassword } from "@/app/actions/auth"
+import { PasswordField } from "@/app/(auth)/password-field"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -24,7 +25,7 @@ export default async function RegisterPage({
     <Card>
       <CardHeader>
         <CardTitle>Daftar</CardTitle>
-        <CardDescription>Buat profil pembeli untuk mulai transaksi.</CardDescription>
+        <CardDescription>Buat profil pembeli (buyer) untuk mulai transaksi.</CardDescription>
       </CardHeader>
       <CardContent>
         <form action={signUpWithPassword} className="grid gap-4">
@@ -39,9 +40,17 @@ export default async function RegisterPage({
               id="fullName"
               name="fullName"
               autoComplete="name"
+              placeholder="Contoh: Sugeng Waluyo"
               minLength={2}
               required
             />
+          </div>
+          <div className="flex gap-3 rounded-md border bg-secondary/40 p-3 text-sm text-muted-foreground">
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+            <p>
+              Setelah masuk, Anda otomatis mendapatkan role akun pembeli (buyer) dan 
+              perlu claim username (nama_toko) untuk mendapatkan role penjual (seller) melalui menu Pengaturan.
+            </p>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
@@ -50,19 +59,16 @@ export default async function RegisterPage({
               name="email"
               type="email"
               autoComplete="email"
+              placeholder="Contoh: sugengwaluyo.id@gmail.com"
               required
             />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-            />
+            <PasswordField autoComplete="new-password" />
+            <p className="text-xs text-muted-foreground">
+              Gunakan kombinasi password angka dan simbol jika dibutuhkan.
+            </p>
           </div>
           <Button type="submit">
             <UserPlus />

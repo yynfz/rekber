@@ -7,37 +7,67 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { getCurrentUserClaims } from "@/lib/auth"
+import { FEE_PAYERS, parseRupiahAmount } from "@/lib/fee-core"
 import { calculateTransactionFee } from "@/lib/fee"
 import { prisma } from "@/lib/prisma"
+import { isValidUsername, normalizeUsername } from "@/lib/username"
 import {
-  FeePayer,
   type Prisma,
   TransactionStatus,
   UserRole,
 } from "@/prisma/generated/client/client"
 
-const feePayerSchema = z.nativeEnum(FeePayer).default(FeePayer.buyer)
+const sellerIdentifierSchema = z
+  .string()
+  .trim()
+  .transform((value) => {
+    if (!value) {
+      return undefined
+    }
 
-const rupiahAmountSchema = z.preprocess((value) => {
-  if (typeof value === "string") {
-    const normalized = value.replace(/[^\d]/g, "")
-    return normalized.length > 0 ? normalized : undefined
-  }
+    return z.string().email().safeParse(value).success
+      ? value.toLowerCase()
+      : normalizeUsername(value)
+  })
+  .optional()
+  .or(z.literal("").transform(() => undefined))
+  .refine(
+    (value) => {
+      if (!value) {
+        return true
+      }
 
-  return value
-}, z.coerce.bigint())
+      return (
+        z.string().email().safeParse(value).success || isValidUsername(value)
+      )
+    },
+    {
+      message: "Penjual (seller) harus berupa email atau username valid.",
+    },
+  )
+
+const rupiahAmountSchema = z.preprocess(
+  (value) => parseRupiahAmount(value) ?? undefined,
+  z.bigint({
+    error: "Nominal transaksi wajib diisi.",
+  }),
+)
 
 const createTransactionSchema = z.object({
-  title: z.string().trim().min(3).max(160),
-  description: z.string().trim().max(2000).optional(),
-  amount: rupiahAmountSchema,
-  sellerId: z
+  mode: z.enum(["buyer", "seller"]).default("buyer"),
+  title: z
     .string()
     .trim()
-    .uuid()
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
-  feePayer: feePayerSchema,
+    .min(3, "Item Barang/Jasa minimal 3 karakter.")
+    .max(160, "Item Barang/Jasa maksimal 160 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "Deskripsi maksimal 2000 karakter.")
+    .optional(),
+  amount: rupiahAmountSchema,
+  sellerIdentifier: sellerIdentifierSchema,
+  feePayer: z.enum(FEE_PAYERS).default("buyer"),
   deadlineAt: z
     .string()
     .trim()
@@ -60,6 +90,10 @@ export type CreateTransactionResult =
 
 function normalizeDescription(value: string | undefined) {
   return value && value.length > 0 ? value : undefined
+}
+
+function formatValidationError(error: z.ZodError) {
+  return error.issues[0]?.message ?? "Data transaksi tidak valid."
 }
 
 function normalizeDeadline(value: string | undefined) {
@@ -108,6 +142,42 @@ async function generateUniqueTransactionCode(
   throw new Error("Gagal membuat kode transaksi unik.")
 }
 
+async function resolveSellerId(
+  tx: Prisma.TransactionClient,
+  sellerIdentifier: string | undefined,
+) {
+  if (!sellerIdentifier) {
+    return undefined
+  }
+
+  const seller = z.string().email().safeParse(sellerIdentifier).success
+    ? await tx.profile.findFirst({
+        where: {
+          email: {
+            equals: sellerIdentifier,
+            mode: "insensitive",
+          },
+        },
+        select: {
+          id: true,
+        },
+      })
+    : await tx.profile.findUnique({
+        where: {
+          username: sellerIdentifier,
+        },
+        select: {
+          id: true,
+        },
+      })
+
+  if (!seller) {
+    throw new Error("Profil penjual (seller) tidak ditemukan.")
+  }
+
+  return seller.id
+}
+
 export async function createTransaction(
   input: unknown,
 ): Promise<CreateTransactionResult> {
@@ -125,67 +195,69 @@ export async function createTransaction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Data transaksi tidak valid.",
+      error: formatValidationError(parsed.error),
     }
   }
 
   try {
     const buyerId = claims.sub
 
-    if (parsed.data.sellerId && parsed.data.sellerId === buyerId) {
-      return {
-        ok: false,
-        error: "Pembeli dan penjual tidak boleh sama.",
-      }
-    }
-
     const feeQuote = await calculateTransactionFee(
       parsed.data.amount,
       parsed.data.feePayer,
     )
+    const email = typeof claims.email === "string" ? claims.email : undefined
 
     const transaction = await prisma.$transaction(async (tx) => {
-      await tx.profile.upsert({
+      const currentProfile = await tx.profile.upsert({
         where: {
           id: buyerId,
         },
         create: {
           id: buyerId,
-          email:
-            typeof claims.email === "string" ? claims.email : undefined,
+          email,
           role: UserRole.buyer,
         },
         update: {
-          email:
-            typeof claims.email === "string" ? claims.email : undefined,
+          email,
+        },
+        select: {
+          id: true,
+          role: true,
         },
       })
 
-      if (parsed.data.sellerId) {
-        const seller = await tx.profile.findUnique({
-          where: {
-            id: parsed.data.sellerId,
-          },
-          select: {
-            id: true,
-          },
-        })
+      const isSellerInvoice = parsed.data.mode === "seller"
 
-        if (!seller) {
-          throw new Error("Profil penjual tidak ditemukan.")
-        }
+      if (
+        isSellerInvoice &&
+        currentProfile.role !== UserRole.buyer_seller &&
+        currentProfile.role !== UserRole.admin &&
+        currentProfile.role !== UserRole.super_admin
+      ) {
+        throw new Error(
+          "Ajukan role buyer & seller terlebih dahulu melalui Pengaturan.",
+        )
+      }
+
+      const sellerId = isSellerInvoice
+        ? currentProfile.id
+        : await resolveSellerId(tx, parsed.data.sellerIdentifier)
+
+      if (!isSellerInvoice && sellerId && sellerId === buyerId) {
+        throw new Error("Pembeli (buyer) dan penjual (seller) tidak boleh sama.")
       }
 
       const code = await generateUniqueTransactionCode(tx)
-      const status = parsed.data.sellerId
+      const status = sellerId && !isSellerInvoice
         ? TransactionStatus.pending_seller_acceptance
         : TransactionStatus.draft
 
       const created = await tx.transaction.create({
         data: {
           code,
-          buyerId,
-          sellerId: parsed.data.sellerId,
+          buyerId: isSellerInvoice ? undefined : buyerId,
+          sellerId,
           title: parsed.data.title,
           description: normalizeDescription(parsed.data.description),
           amount: feeQuote.amount,
@@ -197,8 +269,9 @@ export async function createTransaction(
           events: {
             create: {
               actorId: buyerId,
-              eventType: "transaction.created",
+              eventType: "transaction_created",
               metadata: {
+                code,
                 amount: feeQuote.amount.toString(),
                 feeAmount: feeQuote.feeAmount.toString(),
                 buyerFeeAmount: feeQuote.buyerFeeAmount.toString(),
@@ -207,6 +280,7 @@ export async function createTransaction(
                 sellerReceivableAmount:
                   feeQuote.sellerReceivableAmount.toString(),
                 feePayer: feeQuote.feePayer,
+                mode: parsed.data.mode,
                 status,
               },
             },
@@ -241,17 +315,21 @@ export async function createTransaction(
 }
 
 export async function createTransactionFormAction(formData: FormData) {
+  const mode = formData.get("mode") ?? "buyer"
   const result = await createTransaction({
+    mode,
     title: formData.get("title"),
     description: formData.get("description"),
     amount: formData.get("amount"),
-    sellerId: formData.get("sellerId"),
-    feePayer: formData.get("feePayer") ?? FeePayer.buyer,
+    sellerIdentifier: formData.get("sellerIdentifier"),
+    feePayer: formData.get("feePayer") ?? "buyer",
     deadlineAt: formData.get("deadlineAt"),
   })
 
   if (!result.ok) {
-    redirect(`/transactions/new?error=${encodeURIComponent(result.error)}`)
+    redirect(
+      `/transactions/new?mode=${encodeURIComponent(String(mode))}&error=${encodeURIComponent(result.error)}`,
+    )
   }
 
   redirect(`/transactions/${result.transactionId}`)

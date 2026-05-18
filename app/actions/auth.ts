@@ -48,7 +48,10 @@ export async function signUpWithPassword(formData: FormData) {
   })
 
   if (!parsed.success) {
-    redirectWithAuthError("/register", "Data registrasi tidak valid.")
+    redirectWithAuthError(
+      "/register",
+      parsed.error.issues[0]?.message ?? "Data registrasi tidak valid.",
+    )
   }
 
   const supabase = await createClient()

@@ -6,12 +6,14 @@ import {
   LifeBuoy,
   LogOut,
   ReceiptText,
+  Settings,
   ShieldCheck,
 } from "lucide-react"
 
 import { signOut } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { requireUser } from "@/lib/auth"
+import { getCurrentProfile } from "@/lib/profile"
 
 const navigation = [
   {
@@ -40,18 +42,34 @@ const navigation = [
     icon: LifeBuoy,
   },
   {
+    href: "/settings",
+    label: "Pengaturan",
+    icon: Settings,
+  },
+  {
     href: "/admin",
     label: "Admin",
     icon: ShieldCheck,
   },
 ]
 
+function formatRole(role: string | undefined) {
+  if (role === "buyer_seller") {
+    return "buyer & seller"
+  }
+
+  return role?.replace("_", " ") ?? "buyer"
+}
+
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  await requireUser()
+  const claims = await requireUser()
+  const profile = await getCurrentProfile(claims)
+  const displayName = profile?.fullName ?? profile?.email ?? claims.email ?? "User"
+  const displayRole = formatRole(profile?.role)
 
   return (
     <div className="min-h-svh bg-background">
@@ -96,7 +114,12 @@ export default async function DashboardLayout({
               )
             })}
           </nav>
-          <div className="hidden font-semibold lg:block">Rekber Mufakat</div>
+          <div className="hidden min-w-0 lg:block">
+            <p className="truncate text-sm font-semibold">{displayName}</p>
+            <p className="text-xs capitalize text-muted-foreground">
+              {displayRole}
+            </p>
+          </div>
           <form action={signOut}>
             <Button type="submit" variant="outline" size="sm">
               <LogOut />
