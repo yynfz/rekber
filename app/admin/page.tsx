@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
-import { ShieldCheck, Store } from "lucide-react"
+import Link from "next/link"
+import { Banknote, HandCoins, LifeBuoy, ShieldCheck, Store } from "lucide-react"
 
 import { approveBuyerSellerClaim } from "@/app/actions/admin"
 import { Button } from "@/components/ui/button"
@@ -10,43 +10,67 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { requireUser } from "@/lib/auth"
+import { requireAdmin } from "@/lib/admin"
 import { prisma } from "@/lib/prisma"
-import { UserRole } from "@/prisma/generated/client/client"
-
-const adminRoles = new Set<UserRole>([UserRole.admin, UserRole.super_admin])
+import {
+  PayoutStatus,
+  TransactionStatus,
+  UserRole,
+} from "@/prisma/generated/client/client"
 
 export default async function AdminPage() {
-  const claims = await requireUser()
-  const profile = await prisma.profile.findUnique({
-    where: {
-      id: claims.sub,
-    },
-    select: {
-      role: true,
-    },
-  })
+  await requireAdmin()
 
-  if (!profile || !adminRoles.has(profile.role)) {
-    redirect("/dashboard")
-  }
-
-  const pendingBuyerSellers = await prisma.profile.findMany({
-    where: {
-      role: UserRole.buyer_seller,
-      isVerified: false,
-    },
-    orderBy: {
-      updatedAt: "asc",
-    },
-    select: {
-      id: true,
-      fullName: true,
-      username: true,
-      email: true,
-      updatedAt: true,
-    },
-  })
+  const [
+    paymentReviewCount,
+    fundedCount,
+    disputedCount,
+    pendingPayoutCount,
+    pendingBuyerSellers,
+  ] = await Promise.all([
+    prisma.transaction.count({
+      where: {
+        status: TransactionStatus.payment_review,
+      },
+    }),
+    prisma.transaction.count({
+      where: {
+        status: TransactionStatus.funded,
+      },
+    }),
+    prisma.transaction.count({
+      where: {
+        status: TransactionStatus.disputed,
+      },
+    }),
+    prisma.payout.count({
+      where: {
+        status: PayoutStatus.pending,
+      },
+    }),
+    prisma.profile.findMany({
+      where: {
+        role: UserRole.buyer_seller,
+        isVerified: false,
+      },
+      orderBy: {
+        updatedAt: "asc",
+      },
+      select: {
+        id: true,
+        fullName: true,
+        username: true,
+        email: true,
+        updatedAt: true,
+      },
+    }),
+  ])
+  const summaries = [
+    ["Review pembayaran", paymentReviewCount.toString(), Banknote],
+    ["Dana tertahan", fundedCount.toString(), ShieldCheck],
+    ["Sengketa", disputedCount.toString(), LifeBuoy],
+    ["Payout tertunda", pendingPayoutCount.toString(), HandCoins],
+  ] as const
 
   return (
     <main className="mx-auto grid min-h-svh w-full max-w-6xl gap-6 px-4 py-6 lg:px-8">
@@ -56,6 +80,35 @@ export default async function AdminPage() {
           Operasi sensitif untuk verifikasi, payout, dan resolusi.
         </p>
       </div>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {summaries.map(([title, value, Icon]) => (
+          <Card key={title}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">{title}</CardTitle>
+              <Icon className="size-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-semibold">{value}</div>
+            </CardContent>
+          </Card>
+        ))}
+      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>Operasi admin</CardTitle>
+          <CardDescription>
+            Tinjau pembayaran dan sengketa dari halaman operasional terpisah.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href="/admin/payments">Review pembayaran</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/disputes">Kelola sengketa</Link>
+          </Button>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Verifikasi buyer & seller</CardTitle>

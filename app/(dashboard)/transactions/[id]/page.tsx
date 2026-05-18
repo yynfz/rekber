@@ -3,6 +3,7 @@ import { ReceiptText } from "lucide-react"
 
 import {
   acceptSellerTransactionFormAction,
+  openDisputeFormAction,
   rejectSellerTransactionFormAction,
   uploadPaymentProofFormAction,
 } from "@/app/actions/transactions"
@@ -56,6 +57,12 @@ const statusLabels: Record<TransactionStatusValue, string> = {
   refunded: "Refund",
   released: "Dana dirilis",
 }
+const disputableStatuses = new Set<TransactionStatusValue>([
+  TransactionStatus.payment_review,
+  TransactionStatus.funded,
+  TransactionStatus.in_delivery,
+  TransactionStatus.delivered,
+])
 
 function getNextAction({
   isBuyer,
@@ -191,6 +198,14 @@ export default async function TransactionDetailPage({
   const latestPayment = transaction.payments[0]
   const latestPayout = transaction.payouts[0]
   const latestDispute = transaction.disputes[0]
+  const activeDispute = transaction.disputes.find(
+    (dispute) =>
+      dispute.status === "open" || dispute.status === "under_review",
+  )
+  const canOpenDispute =
+    (isBuyer || isSeller) &&
+    disputableStatuses.has(transaction.status) &&
+    !activeDispute
   const nextAction = getNextAction({
     isBuyer,
     isSeller,
@@ -301,26 +316,35 @@ export default async function TransactionDetailPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {latestPayment ? (
-            <div className="grid gap-3 rounded-md border bg-background p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">{formatRupiah(latestPayment.amount)}</p>
-                <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                  {latestPayment.status === PaymentStatus.review
-                    ? "Menunggu review"
-                    : formatStatus(latestPayment.status)}
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Diunggah {latestPayment.createdAt.toLocaleString("id-ID")}
-              </p>
-              {latestPayment.paymentProofUrl ? (
-                <p className="text-xs text-muted-foreground">
-                  Bukti tersimpan privat di storage.
+          <div className="grid gap-4">
+            {latestPayment ? (
+              <div className="grid gap-3 rounded-md border bg-background p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium">
+                    {formatRupiah(latestPayment.amount)}
+                  </p>
+                  <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                    {latestPayment.status === PaymentStatus.review
+                      ? "Menunggu review"
+                      : formatStatus(latestPayment.status)}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Diunggah {latestPayment.createdAt.toLocaleString("id-ID")}
                 </p>
-              ) : null}
-            </div>
-          ) : canUploadPaymentProof ? (
+                {latestPayment.status === PaymentStatus.rejected ? (
+                  <p className="text-sm text-destructive">
+                    Bukti terakhir ditolak. Unggah bukti baru untuk melanjutkan.
+                  </p>
+                ) : null}
+                {latestPayment.paymentProofUrl ? (
+                  <p className="text-xs text-muted-foreground">
+                    Bukti tersimpan privat di storage.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {canUploadPaymentProof ? (
             <form
               action={uploadPaymentProofFormAction}
               className="grid max-w-xl gap-4"
@@ -345,11 +369,64 @@ export default async function TransactionDetailPage({
                 className="w-full sm:w-fit"
               />
             </form>
-          ) : (
+            ) : !latestPayment ? (
             <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center">
               <ReceiptText className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
                 Belum ada bukti pembayaran.
+              </p>
+            </div>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Sengketa</CardTitle>
+          <CardDescription>
+            Pembeli atau seller dapat membuka sengketa pada status transaksi
+            aktif tertentu.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {activeDispute ? (
+            <div className="rounded-md border bg-background p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium">Sengketa aktif</p>
+                <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                  {formatStatus(activeDispute.status)}
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {activeDispute.reason}
+              </p>
+            </div>
+          ) : canOpenDispute ? (
+            <form action={openDisputeFormAction} className="grid max-w-xl gap-4">
+              <input type="hidden" name="transactionId" value={transaction.id} />
+              <div className="grid gap-2">
+                <Label htmlFor="disputeReason">Alasan sengketa</Label>
+                <Textarea
+                  id="disputeReason"
+                  name="reason"
+                  placeholder="Jelaskan masalah transaksi dan bukti awal yang perlu ditinjau admin."
+                  minLength={10}
+                  maxLength={1000}
+                  required
+                />
+              </div>
+              <TransactionSubmitButton
+                label="Buka sengketa"
+                pendingLabel="Membuka..."
+                variant="destructive"
+                className="w-full sm:w-fit"
+              />
+            </form>
+          ) : (
+            <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center">
+              <ReceiptText className="size-8 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">
+                Belum ada sengketa aktif.
               </p>
             </div>
           )}

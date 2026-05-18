@@ -4,47 +4,47 @@ Build the minimum admin operations needed to safely verify payments and handle e
 ## Tasks
 
 ### Admin access
-- [ ] Add admin route group or `/admin` pages.
-- [ ] Restrict admin pages to `admin` and `super_admin` profiles.
-- [ ] Add admin dashboard overview.
-- [ ] Show counts by transaction status:
+- [x] Add admin route group or `/admin` pages.
+- [x] Restrict admin pages to `admin` and `super_admin` profiles.
+- [x] Add admin dashboard overview.
+- [x] Show counts by transaction status:
   - payment review
   - funded
   - disputed
   - pending payout
 
 ### Payment verification
-- [ ] Create admin payment review list.
-- [ ] Show uploaded payment proof.
-- [ ] Allow admin to confirm payment.
-- [ ] Allow admin to reject payment with reason.
-- [ ] On confirm:
+- [x] Create admin payment review list.
+- [x] Show uploaded payment proof.
+- [x] Allow admin to confirm payment.
+- [x] Allow admin to reject payment with reason.
+- [x] On confirm:
   - payment status becomes `confirmed`
   - transaction status becomes `funded`
   - audit event `payment_confirmed` is created
-- [ ] On reject:
+- [x] On reject:
   - payment status becomes `rejected`
   - transaction status returns to `pending_payment`
   - audit event `payment_rejected` is created
 
 ### Audit log discipline
-- [ ] Make sure every important server action writes to `transaction_events`.
-- [ ] Add reusable helper for audit events.
-- [ ] Include metadata such as previous status, next status, and reason.
-- [ ] Show audit timeline on transaction detail page.
+- [x] Make sure every important server action writes to `transaction_events`.
+- [x] Add reusable helper for audit events.
+- [x] Include metadata such as previous status, next status, and reason.
+- [x] Show audit timeline on transaction detail page.
 
 ### Basic dispute creation
-- [ ] Allow buyer or seller to open a dispute from transaction detail page.
-- [ ] Create dispute form with reason.
-- [ ] Move transaction status to `disputed`.
-- [ ] Create `disputes` row.
-- [ ] Create audit event `dispute_opened`.
-- [ ] Show dispute status on transaction page.
+- [x] Allow buyer or seller to open a dispute from transaction detail page.
+- [x] Create dispute form with reason.
+- [x] Move transaction status to `disputed`.
+- [x] Create `disputes` row.
+- [x] Create audit event `dispute_opened`.
+- [x] Show dispute status on transaction page.
 
 ### Admin dispute view
-- [ ] Add admin dispute list.
-- [ ] Add dispute detail placeholder.
-- [ ] Allow admin to add resolution note placeholder or mark as under review.
+- [x] Add admin dispute list.
+- [x] Add dispute detail placeholder.
+- [x] Allow admin to add resolution note placeholder or mark as under review.
 
 ## Acceptance criteria
 - Admin can view payment proofs waiting for review.

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
+import { createTransactionEvent } from "@/lib/audit"
 import { getCurrentUserClaims } from "@/lib/auth"
 import { FEE_PAYERS, parseRupiahAmount } from "@/lib/fee-core"
 import { calculateTransactionFee } from "@/lib/fee"
@@ -13,6 +14,7 @@ import { prisma } from "@/lib/prisma"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isValidUsername, normalizeUsername } from "@/lib/username"
 import {
+  DisputeStatus,
   PaymentStatus,
   type Prisma,
   TransactionStatus,
@@ -83,6 +85,17 @@ const rejectReasonSchema = z
   .trim()
   .max(500, "Alasan penolakan maksimal 500 karakter.")
   .optional()
+const disputeReasonSchema = z
+  .string()
+  .trim()
+  .min(10, "Alasan sengketa minimal 10 karakter.")
+  .max(1000, "Alasan sengketa maksimal 1000 karakter.")
+const DISPUTABLE_STATUSES = [
+  TransactionStatus.payment_review,
+  TransactionStatus.funded,
+  TransactionStatus.in_delivery,
+  TransactionStatus.delivered,
+] as const
 const PAYMENT_PROOFS_BUCKET = "payment-proofs"
 const MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 const PAYMENT_PROOF_TYPES = {
@@ -113,7 +126,10 @@ function formatValidationError(error: z.ZodError) {
   return error.issues[0]?.message ?? "Data transaksi tidak valid."
 }
 
-function redirectWithTransactionError(transactionId: string, message: string) {
+function redirectWithTransactionError(
+  transactionId: string,
+  message: string,
+): never {
   redirect(
     `/transactions/${transactionId}?error=${encodeURIComponent(message)}`,
   )
@@ -733,6 +749,114 @@ export async function uploadPaymentProofFormAction(formData: FormData) {
     redirectWithTransactionError(
       transactionId,
       error instanceof Error ? error.message : "Gagal mengunggah bukti pembayaran.",
+    )
+  }
+
+  redirect(`/transactions/${transactionId}`)
+}
+
+export async function openDisputeFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+  const parsedReason = disputeReasonSchema.safeParse(formData.get("reason"))
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+
+  if (!parsedReason.success) {
+    redirectWithTransactionError(
+      transactionId,
+      formatValidationError(parsedReason.error),
+    )
+  }
+  const reason = parsedReason.data
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.findFirst({
+      where: {
+        id: transactionId,
+        status: {
+          in: [...DISPUTABLE_STATUSES],
+        },
+        OR: [
+          {
+            buyerId: claims.sub,
+          },
+          {
+            sellerId: claims.sub,
+          },
+        ],
+        disputes: {
+          none: {
+            status: {
+              in: [DisputeStatus.open, DisputeStatus.under_review],
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    })
+
+    if (!transaction) {
+      return null
+    }
+
+    const dispute = await tx.dispute.create({
+      data: {
+        transactionId: transaction.id,
+        openedBy: claims.sub,
+        reason,
+        status: DisputeStatus.open,
+      },
+      select: {
+        id: true,
+      },
+    })
+
+    await tx.transaction.update({
+      where: {
+        id: transaction.id,
+      },
+      data: {
+        status: TransactionStatus.disputed,
+      },
+    })
+
+    await createTransactionEvent(tx, {
+      transactionId: transaction.id,
+      actorId: claims.sub,
+      eventType: "dispute_opened",
+      metadata: {
+        disputeId: dispute.id,
+        previousStatus: transaction.status,
+        status: TransactionStatus.disputed,
+        reason,
+      },
+    })
+
+    return dispute
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath(`/transactions/${transactionId}`)
+  revalidatePath("/dashboard")
+
+  if (!updated) {
+    redirectWithTransactionError(
+      transactionId,
+      "Sengketa tidak dapat dibuka pada status transaksi saat ini.",
     )
   }
 
