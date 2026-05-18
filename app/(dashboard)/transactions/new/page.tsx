@@ -11,6 +11,7 @@ import {
 import { TransactionForm } from "@/app/(dashboard)/transactions/new/transaction-form"
 import { requireUser } from "@/lib/auth"
 import { getCurrentProfile } from "@/lib/profile"
+import { getEffectiveRole } from "@/lib/role-view"
 
 export default async function NewTransactionPage({
   searchParams,
@@ -20,11 +21,12 @@ export default async function NewTransactionPage({
   const params = await searchParams
   const claims = await requireUser()
   const profile = await getCurrentProfile(claims)
+  const effectiveRole = await getEffectiveRole(profile?.role)
   const mode = params.mode === "seller" ? "seller" : "buyer"
   const canCreateSellerInvoice =
-    profile?.role === "buyer_seller" ||
-    profile?.role === "admin" ||
-    profile?.role === "super_admin"
+    effectiveRole === "buyer_seller" ||
+    effectiveRole === "admin" ||
+    effectiveRole === "super_admin"
 
   if (mode === "seller" && !canCreateSellerInvoice) {
     return (

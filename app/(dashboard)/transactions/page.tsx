@@ -12,6 +12,7 @@ import {
 import { requireUser } from "@/lib/auth"
 import { getCurrentProfile } from "@/lib/profile"
 import { prisma } from "@/lib/prisma"
+import { getEffectiveRole } from "@/lib/role-view"
 
 function formatRupiah(value: bigint) {
   return new Intl.NumberFormat("id-ID", {
@@ -28,6 +29,7 @@ function formatStatus(status: string) {
 export default async function TransactionsPage() {
   const claims = await requireUser()
   const profile = await getCurrentProfile(claims)
+  const effectiveRole = await getEffectiveRole(profile?.role)
   const transactions = await prisma.transaction.findMany({
     where: {
       OR: [
@@ -65,7 +67,7 @@ export default async function TransactionsPage() {
             Daftar transaksi pembeli dan penjual
           </p>
         </div>
-        <NewTransactionGuide role={profile?.role ?? "buyer"} />
+        <NewTransactionGuide role={effectiveRole} />
       </div>
       <Card>
         <CardHeader>

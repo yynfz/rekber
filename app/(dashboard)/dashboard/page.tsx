@@ -12,11 +12,13 @@ import {
 import { requireUser } from "@/lib/auth"
 import { getCurrentProfile } from "@/lib/profile"
 import { prisma } from "@/lib/prisma"
+import { getEffectiveRole } from "@/lib/role-view"
 import { PaymentStatus, PayoutStatus, DisputeStatus } from "@/prisma/generated/client/client"
 
 export default async function DashboardPage() {
   const claims = await requireUser()
   const profile = await getCurrentProfile(claims)
+  const effectiveRole = await getEffectiveRole(profile?.role)
   const participantWhere = {
     OR: [
       {
@@ -106,7 +108,7 @@ export default async function DashboardPage() {
             Ringkasan operasional transaksi rekber
           </p>
         </div>
-        <NewTransactionGuide role={profile?.role ?? "buyer"} />
+        <NewTransactionGuide role={effectiveRole} />
       </div>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {summaries.map((summary) => {
