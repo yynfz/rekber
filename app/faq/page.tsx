@@ -13,11 +13,11 @@ const faqs = [
   ],
   [
     "Apakah penjual (seller) bisa melihat transaksi?",
-    "Penjual (seller) dapat melihat transaksi saat profilnya terkait sebagai penjual (seller) pada transaksi tersebut.",
+    "Ya. Penjual (seller) dapat melihat transaksi yang dibuat pembeli saat profilnya dipilih sebagai penjual, serta invoice transaksi yang dibuat sendiri untuk dibagikan ke pembeli.",
   ],
   [
     "Apakah data aman dari akses publik?",
-    "Data transaksi hanya dapat diakses oleh pihak yang terlibat dan tim yang berwenang untuk membantu proses verifikasi atau penyelesaian sengketa.",
+    "Ya, data transaksi hanya dapat diakses oleh pihak yang terlibat dan tim yang berwenang untuk membantu proses verifikasi atau penyelesaian sengketa.",
   ],
 ]
 

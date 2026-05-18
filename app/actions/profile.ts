@@ -1,11 +1,17 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { getCurrentUserClaims } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import {
+  isAdminRole,
+  ROLE_VIEW_COOKIE,
+  roleViewValues,
+} from "@/lib/role-view"
 import { normalizeUsername, USERNAME_HELP, USERNAME_PATTERN } from "@/lib/username"
 import { UserRole } from "@/prisma/generated/client/client"
 
@@ -22,6 +28,9 @@ const profileSchema = z.object({
     .trim()
     .min(2, "Nama minimal 2 karakter.")
     .max(120, "Nama maksimal 120 karakter."),
+})
+const roleViewSchema = z.object({
+  roleView: z.enum(roleViewValues),
 })
 
 function redirectWithSettingsError(error: string): never {
@@ -179,4 +188,50 @@ export async function setUsername(formData: FormData) {
   revalidatePath("/settings")
   revalidatePath("/transactions/new")
   redirect("/settings?success=username")
+}
+
+export async function setRoleView(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  const profile = await prisma.profile.findUnique({
+    where: {
+      id: claims.sub,
+    },
+    select: {
+      role: true,
+    },
+  })
+
+  if (!isAdminRole(profile?.role)) {
+    redirect("/dashboard")
+  }
+
+  const parsed = roleViewSchema.safeParse({
+    roleView: formData.get("roleView"),
+  })
+
+  if (!parsed.success) {
+    redirect("/dashboard")
+  }
+
+  const cookieStore = await cookies()
+
+  if (parsed.data.roleView === UserRole.admin) {
+    cookieStore.delete(ROLE_VIEW_COOKIE)
+  } else {
+    cookieStore.set(ROLE_VIEW_COOKIE, parsed.data.roleView, {
+      path: "/",
+      sameSite: "lax",
+      httpOnly: true,
+    })
+  }
+
+  revalidatePath("/dashboard")
+  revalidatePath("/transactions")
+  revalidatePath("/transactions/new")
+  redirect("/dashboard")
 }

@@ -4,16 +4,16 @@ import {
   CircleGauge,
   HandCoins,
   LifeBuoy,
-  LogOut,
   ReceiptText,
   Settings,
   ShieldCheck,
 } from "lucide-react"
 
-import { signOut } from "@/app/actions/auth"
+import { ProfileMenu } from "@/app/(dashboard)/profile-menu"
 import { Button } from "@/components/ui/button"
 import { requireUser } from "@/lib/auth"
 import { getCurrentProfile } from "@/lib/profile"
+import { getEffectiveRole, isAdminRole } from "@/lib/role-view"
 
 const navigation = [
   {
@@ -53,14 +53,6 @@ const navigation = [
   },
 ]
 
-function formatRole(role: string | undefined) {
-  if (role === "buyer_seller") {
-    return "buyer & seller"
-  }
-
-  return role?.replace("_", " ") ?? "buyer"
-}
-
 export default async function DashboardLayout({
   children,
 }: {
@@ -69,7 +61,12 @@ export default async function DashboardLayout({
   const claims = await requireUser()
   const profile = await getCurrentProfile(claims)
   const displayName = profile?.fullName ?? profile?.email ?? claims.email ?? "User"
-  const displayRole = formatRole(profile?.role)
+  const actualRole = profile?.role ?? "buyer"
+  const effectiveRole = await getEffectiveRole(profile?.role)
+  const canSwitchRole = isAdminRole(profile?.role)
+  const visibleNavigation = navigation.filter(
+    (item) => item.href !== "/admin" || canSwitchRole,
+  )
 
   return (
     <div className="min-h-svh bg-background">
@@ -79,8 +76,8 @@ export default async function DashboardLayout({
             Rekber Mufakat
           </Link>
         </div>
-        <nav className="grid gap-1 p-3">
-          {navigation.map((item) => {
+        <nav className="grid gap-1 p-3 pb-28">
+          {visibleNavigation.map((item) => {
             const Icon = item.icon
 
             return (
@@ -98,11 +95,19 @@ export default async function DashboardLayout({
             )
           })}
         </nav>
+        <div className="absolute inset-x-0 bottom-0 border-t p-3">
+          <ProfileMenu
+            displayName={displayName}
+            actualRole={actualRole}
+            effectiveRole={effectiveRole}
+            canSwitchRole={canSwitchRole}
+          />
+        </div>
       </aside>
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:px-8">
           <nav className="flex min-w-0 gap-1 overflow-x-auto lg:hidden">
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const Icon = item.icon
 
               return (
@@ -114,18 +119,15 @@ export default async function DashboardLayout({
               )
             })}
           </nav>
-          <div className="hidden min-w-0 lg:block">
-            <p className="truncate text-sm font-semibold">{displayName}</p>
-            <p className="text-xs capitalize text-muted-foreground">
-              {displayRole}
-            </p>
+          <div className="hidden min-w-0 lg:block" />
+          <div className="w-52">
+            <ProfileMenu
+              displayName={displayName}
+              actualRole={actualRole}
+              effectiveRole={effectiveRole}
+              canSwitchRole={canSwitchRole}
+            />
           </div>
-          <form action={signOut}>
-            <Button type="submit" variant="outline" size="sm">
-              <LogOut />
-              Keluar
-            </Button>
-          </form>
         </header>
         <main className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:px-8">
           {children}
