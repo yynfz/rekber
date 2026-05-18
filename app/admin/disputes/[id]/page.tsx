@@ -83,7 +83,7 @@ export default async function AdminDisputeDetailPage({
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href={`/transactions/${dispute.transaction.id}`}>
+              <Link href={`/admin/transactions/${dispute.transaction.id}`}>
                 Buka transaksi
               </Link>
             </Button>

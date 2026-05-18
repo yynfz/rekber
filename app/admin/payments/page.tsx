@@ -1,10 +1,11 @@
 import Link from "next/link"
-import { Banknote, ExternalLink, ReceiptText } from "lucide-react"
+import { Banknote, ReceiptText } from "lucide-react"
 
 import {
   confirmPaymentReviewAction,
   rejectPaymentReviewAction,
 } from "@/app/actions/admin"
+import { PaymentProofDialog } from "@/app/admin/payments/payment-proof-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -175,21 +176,16 @@ export default async function AdminPaymentsPage({
                       </div>
                       <div className="flex flex-wrap gap-2 md:justify-end">
                         <Button asChild variant="outline" size="sm">
-                          <Link href={`/transactions/${transaction.id}`}>
+                          <Link href={`/admin/transactions/${transaction.id}`}>
                             Detail transaksi
                           </Link>
                         </Button>
                         {proofUrl ? (
-                          <Button asChild size="sm">
-                            <a
-                              href={proofUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Lihat bukti
-                              <ExternalLink />
-                            </a>
-                          </Button>
+                          <PaymentProofDialog
+                            title={`${transaction.code} · ${transaction.title}`}
+                            proofUrl={proofUrl}
+                            proofPath={payment.paymentProofUrl}
+                          />
                         ) : null}
                       </div>
                     </div>
