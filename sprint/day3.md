@@ -4,46 +4,46 @@ Implement the first core rekber business flow: fee calculation and transaction c
 ## Tasks
 
 ### Fee rules
-- [ ] Confirm `prisma/seed.ts` contains all MVP fee tiers.
-- [ ] Add large-transaction fallback logic for amounts above Rp100.000.000:
+- [x] Confirm `prisma/seed.ts` contains all MVP fee tiers.
+- [x] Add large-transaction fallback logic for amounts above Rp100.000.000:
   - 0.2%
   - capped at Rp500.000
-- [ ] Create `lib/fee.ts` or equivalent server-side fee helper.
-- [ ] Add tests or simple validation cases for fee calculation.
-- [ ] Make sure fee calculation uses `bigint` to avoid Rupiah precision issues.
+- [x] Create `lib/fee.ts` or equivalent server-side fee helper.
+- [x] Add tests or simple validation cases for fee calculation.
+- [x] Make sure fee calculation uses `bigint` to avoid Rupiah precision issues.
 
 ### Transaction validation
-- [ ] Create Zod schema for transaction creation.
-- [ ] Validate:
+- [x] Create Zod schema for transaction creation.
+- [x] Validate:
   - title
   - description
   - amount
   - seller email or seller identifier
   - fee payer: buyer, seller, or split
   - optional deadline
-- [ ] Enforce minimum transaction amount of Rp25.000.
-- [ ] Return useful validation messages.
+- [x] Enforce minimum transaction amount of Rp10.000.
+- [x] Return useful validation messages.
 
 ### Transaction creation UI
-- [ ] Create `/transactions/new` page.
-- [ ] Add transaction creation form.
-- [ ] Show real-time fee preview before submit.
-- [ ] Show total amount clearly.
-- [ ] Explain who pays the fee.
-- [ ] Add loading and error states.
+- [x] Create `/transactions/new` page.
+- [x] Add transaction creation form.
+- [x] Show real-time fee preview before submit.
+- [x] Show total amount clearly.
+- [x] Explain who pays the fee.
+- [x] Add loading and error states.
 
 ### Server action
-- [ ] Create server action to create transaction using Prisma.
-- [ ] Read current user from Supabase server session.
-- [ ] Fetch current profile using Prisma.
-- [ ] Calculate fee on the server side.
-- [ ] Generate unique transaction code.
-- [ ] Create transaction with status `pending_seller_acceptance` or `draft`, depending on UX decision.
-- [ ] Create `transaction_events` row for `transaction_created`.
+- [x] Create server action to create transaction using Prisma.
+- [x] Read current user from Supabase server session.
+- [x] Fetch current profile using Prisma.
+- [x] Calculate fee on the server side.
+- [x] Generate unique transaction code.
+- [x] Create transaction with status `pending_seller_acceptance` or `draft`, depending on UX decision.
+- [x] Create `transaction_events` row for `transaction_created`.
 
 ### Dashboard integration
-- [ ] Add link from dashboard to create transaction.
-- [ ] Add placeholder transaction list showing transactions for the current buyer/seller.
+- [x] Add link from dashboard to create transaction.
+- [x] Add placeholder transaction list showing transactions for the current buyer/seller.
 
 ## Acceptance criteria
 - Authenticated user can create a transaction.
@@ -61,6 +61,7 @@ Implement fee calculation and transaction creation.
 Requirements:
 - Create server-side fee helper using Prisma fee rules.
 - Add fallback for transactions above Rp100.000.000: 0.2% capped at Rp500.000.
+- Enforce minimum transaction amount of Rp10.000.
 - Create Zod schema for transaction creation.
 - Build `/transactions/new` page with a clean form and fee preview.
 - Create transaction server action using Supabase session and Prisma.

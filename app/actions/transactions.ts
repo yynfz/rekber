@@ -10,16 +10,20 @@ import { getCurrentUserClaims } from "@/lib/auth"
 import { FEE_PAYERS, parseRupiahAmount } from "@/lib/fee-core"
 import { calculateTransactionFee } from "@/lib/fee"
 import { prisma } from "@/lib/prisma"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { isValidUsername, normalizeUsername } from "@/lib/username"
 import {
+  PaymentStatus,
   type Prisma,
   TransactionStatus,
   UserRole,
 } from "@/prisma/generated/client/client"
 
 const sellerIdentifierSchema = z
-  .string()
-  .trim()
+  .preprocess(
+    (value) => (value === null ? undefined : value),
+    z.string().trim().optional().or(z.literal("")),
+  )
   .transform((value) => {
     if (!value) {
       return undefined
@@ -29,8 +33,6 @@ const sellerIdentifierSchema = z
       ? value.toLowerCase()
       : normalizeUsername(value)
   })
-  .optional()
-  .or(z.literal("").transform(() => undefined))
   .refine(
     (value) => {
       if (!value) {
@@ -76,6 +78,19 @@ const createTransactionSchema = z.object({
 })
 
 const transactionIdSchema = z.string().uuid()
+const rejectReasonSchema = z
+  .string()
+  .trim()
+  .max(500, "Alasan penolakan maksimal 500 karakter.")
+  .optional()
+const PAYMENT_PROOFS_BUCKET = "payment-proofs"
+const MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
+const PAYMENT_PROOF_TYPES = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+} as const
 
 export type CreateTransactionInput = z.input<typeof createTransactionSchema>
 
@@ -96,6 +111,58 @@ function normalizeDescription(value: string | undefined) {
 
 function formatValidationError(error: z.ZodError) {
   return error.issues[0]?.message ?? "Data transaksi tidak valid."
+}
+
+function redirectWithTransactionError(transactionId: string, message: string) {
+  redirect(
+    `/transactions/${transactionId}?error=${encodeURIComponent(message)}`,
+  )
+}
+
+function assertPaymentProofFile(value: FormDataEntryValue | null) {
+  if (!(value instanceof File)) {
+    throw new Error("Bukti pembayaran wajib diunggah.")
+  }
+
+  if (value.size <= 0) {
+    throw new Error("File bukti pembayaran kosong.")
+  }
+
+  if (value.size > MAX_PAYMENT_PROOF_SIZE) {
+    throw new Error("Ukuran bukti pembayaran maksimal 5 MB.")
+  }
+
+  if (!(value.type in PAYMENT_PROOF_TYPES)) {
+    throw new Error("Format bukti harus JPG, PNG, WEBP, atau PDF.")
+  }
+
+  return value
+}
+
+async function ensurePaymentProofBucket() {
+  const supabase = createAdminClient()
+  const { data: buckets, error } = await supabase.storage.listBuckets()
+
+  if (error) {
+    throw new Error("Gagal memeriksa bucket bukti pembayaran.")
+  }
+
+  if (!buckets.some((bucket) => bucket.name === PAYMENT_PROOFS_BUCKET)) {
+    const { error: createError } = await supabase.storage.createBucket(
+      PAYMENT_PROOFS_BUCKET,
+      {
+        public: false,
+        fileSizeLimit: MAX_PAYMENT_PROOF_SIZE,
+        allowedMimeTypes: Object.keys(PAYMENT_PROOF_TYPES),
+      },
+    )
+
+    if (createError) {
+      throw new Error("Gagal membuat bucket bukti pembayaran.")
+    }
+  }
+
+  return supabase
 }
 
 function normalizeDeadline(value: string | undefined) {
@@ -323,7 +390,7 @@ export async function createTransactionFormAction(formData: FormData) {
     title: formData.get("title"),
     description: formData.get("description"),
     amount: formData.get("amount"),
-    sellerIdentifier: formData.get("sellerIdentifier"),
+    sellerIdentifier: formData.get("sellerIdentifier") ?? undefined,
     feePayer: formData.get("feePayer") ?? "buyer",
     deadlineAt: formData.get("deadlineAt"),
   })
@@ -378,7 +445,7 @@ export async function acceptSellerTransactionFormAction(formData: FormData) {
         events: {
           create: {
             actorId: claims.sub,
-            eventType: "seller_accepted_transaction",
+            eventType: "seller_accepted",
             metadata: {
               previousStatus: TransactionStatus.pending_seller_acceptance,
               status: TransactionStatus.pending_payment,
@@ -398,6 +465,275 @@ export async function acceptSellerTransactionFormAction(formData: FormData) {
 
   if (!updated) {
     redirect(`/transactions/${transactionId}`)
+  }
+
+  redirect(`/transactions/${transactionId}`)
+}
+
+export async function rejectSellerTransactionFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+  const parsedReason = rejectReasonSchema.safeParse(
+    formData.get("reason")?.toString(),
+  )
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+
+  if (!parsedReason.success) {
+    redirectWithTransactionError(transactionId, formatValidationError(parsedReason.error))
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.findFirst({
+      where: {
+        id: transactionId,
+        sellerId: claims.sub,
+        status: TransactionStatus.pending_seller_acceptance,
+      },
+      select: {
+        id: true,
+      },
+    })
+
+    if (!transaction) {
+      return null
+    }
+
+    return tx.transaction.update({
+      where: {
+        id: transaction.id,
+      },
+      data: {
+        status: TransactionStatus.cancelled,
+        events: {
+          create: {
+            actorId: claims.sub,
+            eventType: "seller_rejected",
+            metadata: {
+              previousStatus: TransactionStatus.pending_seller_acceptance,
+              status: TransactionStatus.cancelled,
+              reason: parsedReason.data ?? null,
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+      },
+    })
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath(`/transactions/${transactionId}`)
+  revalidatePath("/dashboard")
+
+  if (!updated) {
+    redirectWithTransactionError(
+      transactionId,
+      "Transaksi tidak dapat ditolak pada status saat ini.",
+    )
+  }
+
+  redirect(`/transactions/${transactionId}`)
+}
+
+export async function claimSellerInvoiceFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+  const email = typeof claims.email === "string" ? claims.email : undefined
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.profile.upsert({
+      where: {
+        id: claims.sub,
+      },
+      create: {
+        id: claims.sub,
+        email,
+        role: UserRole.buyer,
+      },
+      update: {
+        email,
+      },
+    })
+
+    const transaction = await tx.transaction.findFirst({
+      where: {
+        id: transactionId,
+        buyerId: null,
+        status: TransactionStatus.draft,
+        NOT: {
+          sellerId: claims.sub,
+        },
+      },
+      select: {
+        id: true,
+      },
+    })
+
+    if (!transaction) {
+      return null
+    }
+
+    return tx.transaction.update({
+      where: {
+        id: transaction.id,
+      },
+      data: {
+        buyerId: claims.sub,
+        status: TransactionStatus.pending_payment,
+        events: {
+          create: {
+            actorId: claims.sub,
+            eventType: "invoice_claimed_by_buyer",
+            metadata: {
+              previousStatus: TransactionStatus.draft,
+              status: TransactionStatus.pending_payment,
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+      },
+    })
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath(`/transactions/${transactionId}`)
+  revalidatePath("/dashboard")
+
+  if (!updated) {
+    redirect(`/transactions/${transactionId}`)
+  }
+
+  redirect(`/transactions/${transactionId}`)
+}
+
+export async function uploadPaymentProofFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+
+  try {
+    const file = assertPaymentProofFile(formData.get("paymentProof"))
+    const extension = PAYMENT_PROOF_TYPES[file.type as keyof typeof PAYMENT_PROOF_TYPES]
+    const objectPath = `${transactionId}/${Date.now()}-${randomBytes(8).toString("hex")}.${extension}`
+    const supabase = await ensurePaymentProofBucket()
+    const { error: uploadError } = await supabase.storage
+      .from(PAYMENT_PROOFS_BUCKET)
+      .upload(objectPath, Buffer.from(await file.arrayBuffer()), {
+        contentType: file.type,
+        upsert: false,
+      })
+
+    if (uploadError) {
+      throw new Error("Gagal mengunggah bukti pembayaran.")
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const transaction = await tx.transaction.findFirst({
+        where: {
+          id: transactionId,
+          buyerId: claims.sub,
+          status: TransactionStatus.pending_payment,
+        },
+        select: {
+          id: true,
+          totalAmount: true,
+        },
+      })
+
+      if (!transaction) {
+        return null
+      }
+
+      await tx.payment.create({
+        data: {
+          transactionId: transaction.id,
+          payerId: claims.sub,
+          amount: transaction.totalAmount,
+          method: "manual_transfer",
+          provider: "manual_proof",
+          paymentProofUrl: `${PAYMENT_PROOFS_BUCKET}/${objectPath}`,
+          status: PaymentStatus.review,
+        },
+      })
+
+      return tx.transaction.update({
+        where: {
+          id: transaction.id,
+        },
+        data: {
+          status: TransactionStatus.payment_review,
+          events: {
+            create: {
+              actorId: claims.sub,
+              eventType: "payment_uploaded",
+              metadata: {
+                previousStatus: TransactionStatus.pending_payment,
+                status: TransactionStatus.payment_review,
+                amount: transaction.totalAmount.toString(),
+                paymentProofPath: `${PAYMENT_PROOFS_BUCKET}/${objectPath}`,
+              },
+            },
+          },
+        },
+        select: {
+          id: true,
+        },
+      })
+    })
+
+    if (!updated) {
+      await supabase.storage.from(PAYMENT_PROOFS_BUCKET).remove([objectPath])
+      redirectWithTransactionError(
+        transactionId,
+        "Bukti pembayaran hanya dapat diunggah oleh pembeli saat status menunggu pembayaran.",
+      )
+    }
+
+    revalidatePath("/transactions")
+    revalidatePath(`/transactions/${transactionId}`)
+    revalidatePath("/dashboard")
+  } catch (error) {
+    redirectWithTransactionError(
+      transactionId,
+      error instanceof Error ? error.message : "Gagal mengunggah bukti pembayaran.",
+    )
   }
 
   redirect(`/transactions/${transactionId}`)

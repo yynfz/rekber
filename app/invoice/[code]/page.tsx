@@ -2,6 +2,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowRight, ShieldCheck } from "lucide-react"
 
+import { claimSellerInvoiceFormAction } from "@/app/actions/transactions"
+import { TransactionSubmitButton } from "@/app/(dashboard)/transactions/[id]/transaction-submit-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -10,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { getCurrentUserClaims } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
 function formatRupiah(value: bigint) {
@@ -26,6 +29,7 @@ export default async function InvoicePage({
   params: Promise<{ code: string }>
 }) {
   const { code } = await params
+  const claims = await getCurrentUserClaims()
   const transaction = await prisma.transaction.findUnique({
     where: {
       code,
@@ -45,6 +49,14 @@ export default async function InvoicePage({
   if (!transaction || !transaction.sellerId) {
     notFound()
   }
+
+  const canOpenTransaction =
+    claims &&
+    (transaction.buyerId === claims.sub || transaction.sellerId === claims.sub)
+  const canClaimInvoice =
+    claims &&
+    transaction.buyerId === null &&
+    transaction.sellerId !== claims.sub
 
   return (
     <main className="min-h-svh bg-background">
@@ -114,12 +126,34 @@ export default async function InvoicePage({
                   : "Seller menunggu verifikasi admin"}
               </p>
             </div>
-            <Button asChild>
-              <Link href="/login">
-                Masuk untuk melanjutkan
-                <ArrowRight />
-              </Link>
-            </Button>
+            {canOpenTransaction ? (
+              <Button asChild>
+                <Link href={`/transactions/${transaction.id}`}>
+                  Buka transaksi
+                  <ArrowRight />
+                </Link>
+              </Button>
+            ) : canClaimInvoice ? (
+              <form action={claimSellerInvoiceFormAction}>
+                <input type="hidden" name="transactionId" value={transaction.id} />
+                <TransactionSubmitButton
+                  label="Lanjutkan sebagai pembeli"
+                  pendingLabel="Melanjutkan..."
+                  className="w-full sm:w-fit"
+                />
+              </form>
+            ) : claims ? (
+              <p className="rounded-md border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
+                Invoice ini sudah terhubung dengan pembeli lain.
+              </p>
+            ) : (
+              <Button asChild>
+                <Link href="/login">
+                  Masuk untuk melanjutkan
+                  <ArrowRight />
+                </Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       </section>
