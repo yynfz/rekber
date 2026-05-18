@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
-import { ReceiptText } from "lucide-react"
+import { CheckCircle2, ReceiptText } from "lucide-react"
 
+import { acceptSellerTransactionFormAction } from "@/app/actions/transactions"
 import {
   Card,
   CardContent,
@@ -8,8 +9,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { requireUser } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { TransactionStatus } from "@/prisma/generated/client/client"
 import { InvoiceShareActions } from "@/app/(dashboard)/transactions/[id]/invoice-share-actions"
 
 function formatRupiah(value: bigint) {
@@ -47,12 +50,14 @@ export default async function TransactionDetailPage({
       buyer: {
         select: {
           fullName: true,
+          username: true,
           email: true,
         },
       },
       seller: {
         select: {
           fullName: true,
+          username: true,
           email: true,
         },
       },
@@ -70,6 +75,9 @@ export default async function TransactionDetailPage({
   }
   const isSellerInvoice =
     transaction.sellerId === claims.sub && transaction.buyerId === null
+  const canAcceptAsSeller =
+    transaction.sellerId === claims.sub &&
+    transaction.status === TransactionStatus.pending_seller_acceptance
 
   return (
     <>
@@ -111,6 +119,26 @@ export default async function TransactionDetailPage({
           </CardContent>
         </Card>
       ) : null}
+      {canAcceptAsSeller ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Persetujuan seller</CardTitle>
+            <CardDescription>
+              Pembeli sudah membuat transaksi ini. Terima transaksi agar pembeli
+              dapat melanjutkan ke pembayaran.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={acceptSellerTransactionFormAction}>
+              <input type="hidden" name="transactionId" value={transaction.id} />
+              <Button type="submit" className="w-full sm:w-fit">
+                <CheckCircle2 />
+                Terima transaksi
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>Para pihak</CardTitle>
@@ -121,19 +149,61 @@ export default async function TransactionDetailPage({
         <CardContent className="grid gap-3 md:grid-cols-2">
           <div className="rounded-md border bg-background p-4">
             <p className="text-xs uppercase text-muted-foreground">Pembeli</p>
-            <p className="mt-2 font-medium">
-              {transaction.buyer?.fullName ??
-                transaction.buyer?.email ??
-                "Belum ditentukan"}
-            </p>
+            {transaction.buyer ? (
+              <div className="mt-3 grid gap-2 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">Nama</p>
+                  <p className="font-medium">
+                    {transaction.buyer.fullName ?? "Belum diisi"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Username</p>
+                  <p className="font-medium">
+                    {transaction.buyer.username
+                      ? `@${transaction.buyer.username}`
+                      : "Belum dibuat"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Email</p>
+                  <p className="break-all font-medium">
+                    {transaction.buyer.email ?? "Belum tersedia"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 font-medium">Belum ditentukan</p>
+            )}
           </div>
           <div className="rounded-md border bg-background p-4">
             <p className="text-xs uppercase text-muted-foreground">Seller</p>
-            <p className="mt-2 font-medium">
-              {transaction.seller?.fullName ??
-                transaction.seller?.email ??
-                "Belum ditentukan"}
-            </p>
+            {transaction.seller ? (
+              <div className="mt-3 grid gap-2 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">Nama</p>
+                  <p className="font-medium">
+                    {transaction.seller.fullName ?? "Belum diisi"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Username</p>
+                  <p className="font-medium">
+                    {transaction.seller.username
+                      ? `@${transaction.seller.username}`
+                      : "Belum dibuat"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Email</p>
+                  <p className="break-all font-medium">
+                    {transaction.seller.email ?? "Belum tersedia"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 font-medium">Belum ditentukan</p>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -75,6 +75,8 @@ const createTransactionSchema = z.object({
     .or(z.literal("").transform(() => undefined)),
 })
 
+const transactionIdSchema = z.string().uuid()
+
 export type CreateTransactionInput = z.input<typeof createTransactionSchema>
 
 export type CreateTransactionResult =
@@ -333,4 +335,70 @@ export async function createTransactionFormAction(formData: FormData) {
   }
 
   redirect(`/transactions/${result.transactionId}`)
+}
+
+export async function acceptSellerTransactionFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.findFirst({
+      where: {
+        id: transactionId,
+        sellerId: claims.sub,
+        status: TransactionStatus.pending_seller_acceptance,
+      },
+      select: {
+        id: true,
+      },
+    })
+
+    if (!transaction) {
+      return null
+    }
+
+    return tx.transaction.update({
+      where: {
+        id: transaction.id,
+      },
+      data: {
+        status: TransactionStatus.pending_payment,
+        events: {
+          create: {
+            actorId: claims.sub,
+            eventType: "seller_accepted_transaction",
+            metadata: {
+              previousStatus: TransactionStatus.pending_seller_acceptance,
+              status: TransactionStatus.pending_payment,
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+      },
+    })
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath(`/transactions/${transactionId}`)
+  revalidatePath("/dashboard")
+
+  if (!updated) {
+    redirect(`/transactions/${transactionId}`)
+  }
+
+  redirect(`/transactions/${transactionId}`)
 }
