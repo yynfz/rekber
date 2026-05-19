@@ -119,8 +119,7 @@ export default async function DashboardLayout({
               )
             })}
           </nav>
-          <div className="hidden min-w-0 lg:block" />
-          <div className="w-52">
+          <div className="w-52 lg:hidden">
             <ProfileMenu
               displayName={displayName}
               actualRole={actualRole}

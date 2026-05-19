@@ -5,8 +5,9 @@ import {
   acceptSellerTransactionFormAction,
   openDisputeFormAction,
   rejectSellerTransactionFormAction,
-  uploadPaymentProofFormAction,
+  startDeliveryFormAction,
 } from "@/app/actions/transactions"
+import { MidtransPayButton } from "@/components/payment/midtrans-pay-button"
 import {
   Card,
   CardContent,
@@ -14,7 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { requireUser } from "@/lib/auth"
@@ -87,12 +87,18 @@ function getNextAction({
 
   if (status === TransactionStatus.pending_payment) {
     return isBuyer
-      ? "Unggah bukti pembayaran agar admin dapat meninjau transaksi."
-      : "Menunggu pembeli mengunggah bukti pembayaran."
+      ? "Lanjutkan pembayaran melalui Midtrans Snap."
+      : "Menunggu pembeli menyelesaikan pembayaran melalui Midtrans."
   }
 
   if (status === TransactionStatus.payment_review) {
-    return "Bukti pembayaran sedang menunggu review admin."
+    return "Pembayaran sedang menunggu konfirmasi webhook Midtrans."
+  }
+
+  if (status === TransactionStatus.funded) {
+    return isSeller
+      ? "Dana sudah tertahan. Seller dapat mulai pengiriman."
+      : "Dana sudah tertahan dan seller dapat mulai pengiriman."
   }
 
   if (status === TransactionStatus.cancelled) {
@@ -156,6 +162,10 @@ export default async function TransactionDetailPage({
           paymentProofUrl: true,
           status: true,
           createdAt: true,
+          midtransOrderId: true,
+          midtransStatus: true,
+          midtransFraudStatus: true,
+          paidAt: true,
         },
       },
       payouts: {
@@ -193,9 +203,16 @@ export default async function TransactionDetailPage({
   const canAcceptAsSeller =
     isSeller &&
     transaction.status === TransactionStatus.pending_seller_acceptance
-  const canUploadPaymentProof =
-    isBuyer && transaction.status === TransactionStatus.pending_payment
   const latestPayment = transaction.payments[0]
+  const canPayWithMidtrans =
+    isBuyer && transaction.status === TransactionStatus.pending_payment
+  const canContinueMidtransPayment =
+    isBuyer &&
+    transaction.status === TransactionStatus.payment_review &&
+    latestPayment?.provider === "midtrans" &&
+    latestPayment.status === PaymentStatus.pending
+  const canStartDelivery =
+    isSeller && transaction.status === TransactionStatus.funded
   const latestPayout = transaction.payouts[0]
   const latestDispute = transaction.disputes[0]
   const activeDispute = transaction.disputes.find(
@@ -309,10 +326,9 @@ export default async function TransactionDetailPage({
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Bukti pembayaran</CardTitle>
+          <CardTitle>Pembayaran Midtrans</CardTitle>
           <CardDescription>
-            Bukti pembayaran hanya dapat diunggah oleh pembeli saat status
-            menunggu pembayaran.
+            Konfirmasi pembayaran hanya diproses dari webhook Midtrans.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -324,62 +340,85 @@ export default async function TransactionDetailPage({
                     {formatRupiah(latestPayment.amount)}
                   </p>
                   <span className="rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                    {latestPayment.status === PaymentStatus.review
-                      ? "Menunggu review"
-                      : formatStatus(latestPayment.status)}
+                    {latestPayment.status === PaymentStatus.pending
+                      ? "Menunggu pembayaran"
+                      : latestPayment.status === PaymentStatus.review
+                        ? "Menunggu review"
+                        : formatStatus(latestPayment.status)}
                   </span>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Diunggah {latestPayment.createdAt.toLocaleString("id-ID")}
-                </p>
-                {latestPayment.status === PaymentStatus.rejected ? (
-                  <p className="text-sm text-destructive">
-                    Bukti terakhir ditolak. Unggah bukti baru untuk melanjutkan.
+                <div className="grid gap-2 text-sm text-muted-foreground md:grid-cols-2">
+                  <p>Provider: {latestPayment.provider ?? "manual"}</p>
+                  <p>Metode: {latestPayment.method ?? "Belum tersedia"}</p>
+                  <p>
+                    Order ID:{" "}
+                    {latestPayment.midtransOrderId ?? "Belum tersedia"}
                   </p>
-                ) : null}
+                  <p>
+                    Status Midtrans:{" "}
+                    {latestPayment.midtransStatus ?? "Belum tersedia"}
+                  </p>
+                  <p>
+                    Fraud status:{" "}
+                    {latestPayment.midtransFraudStatus ?? "Belum tersedia"}
+                  </p>
+                  <p>
+                    Dibayar:{" "}
+                    {latestPayment.paidAt
+                      ? latestPayment.paidAt.toLocaleString("id-ID")
+                      : "Belum terkonfirmasi"}
+                  </p>
+                </div>
                 {latestPayment.paymentProofUrl ? (
                   <p className="text-xs text-muted-foreground">
-                    Bukti tersimpan privat di storage.
+                    Bukti manual lama tersimpan privat di storage.
                   </p>
                 ) : null}
               </div>
             ) : null}
-            {canUploadPaymentProof ? (
-            <form
-              action={uploadPaymentProofFormAction}
-              className="grid max-w-xl gap-4"
-            >
-              <input type="hidden" name="transactionId" value={transaction.id} />
-              <div className="grid gap-2">
-                <Label htmlFor="paymentProof">File bukti pembayaran</Label>
-                <Input
-                  id="paymentProof"
-                  name="paymentProof"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Format JPG, PNG, WEBP, atau PDF. Maksimal 5 MB.
-                </p>
+            {canPayWithMidtrans ? (
+              <div className="max-w-xl">
+                <MidtransPayButton transactionId={transaction.id} />
               </div>
-              <TransactionSubmitButton
-                label="Unggah bukti pembayaran"
-                pendingLabel="Mengunggah..."
-                className="w-full sm:w-fit"
-              />
-            </form>
+            ) : canContinueMidtransPayment ? (
+              <div className="max-w-xl">
+                <MidtransPayButton
+                  transactionId={transaction.id}
+                  label="Continue payment"
+                />
+              </div>
             ) : !latestPayment ? (
             <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center">
               <ReceiptText className="size-8 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                Belum ada bukti pembayaran.
+                Belum ada pembayaran.
               </p>
             </div>
             ) : null}
           </div>
         </CardContent>
       </Card>
+      {canStartDelivery ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pengiriman</CardTitle>
+            <CardDescription>
+              Dana sudah tertahan. Mulai pengiriman saat barang atau jasa siap
+              diproses.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={startDeliveryFormAction}>
+              <input type="hidden" name="transactionId" value={transaction.id} />
+              <TransactionSubmitButton
+                label="Mulai pengiriman"
+                pendingLabel="Memulai..."
+                className="w-full sm:w-fit"
+              />
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>Sengketa</CardTitle>

@@ -1,7 +1,5 @@
-import Link from "next/link"
-import { ReceiptText } from "lucide-react"
-
 import { NewTransactionGuide } from "@/app/(dashboard)/transactions/new-transaction-guide"
+import { TransactionRoleTabs } from "@/app/(dashboard)/transactions/transaction-role-tabs"
 import {
   Card,
   CardContent,
@@ -13,18 +11,6 @@ import { requireUser } from "@/lib/auth"
 import { getCurrentProfile } from "@/lib/profile"
 import { prisma } from "@/lib/prisma"
 import { getEffectiveRole } from "@/lib/role-view"
-
-function formatRupiah(value: bigint) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
-function formatStatus(status: string) {
-  return status.replaceAll("_", " ")
-}
 
 export default async function TransactionsPage() {
   const claims = await requireUser()
@@ -57,6 +43,12 @@ export default async function TransactionsPage() {
       sellerId: true,
     },
   })
+  const buyerTransactions = transactions.filter(
+    (transaction) => transaction.buyerId === claims.sub,
+  )
+  const sellerTransactions = transactions.filter(
+    (transaction) => transaction.sellerId === claims.sub,
+  )
 
   return (
     <>
@@ -71,55 +63,16 @@ export default async function TransactionsPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Semua transaksi</CardTitle>
+          <CardTitle>Transaksi berdasarkan peran</CardTitle>
           <CardDescription>
-            Pantau transaksi yang Anda buat baik sebagai pembeli (buyer) maupun sebagai penjual (seller)
+            Pantau transaksi saat Anda berperan sebagai pembeli atau seller.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {transactions.length > 0 ? (
-            <div className="overflow-hidden rounded-md border">
-              {transactions.map((transaction) => (
-                <Link
-                  key={transaction.id}
-                  href={`/transactions/${transaction.id}`}
-                  className="grid gap-3 border-b p-4 transition-colors last:border-b-0 hover:bg-secondary/50 md:grid-cols-[1fr_auto]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="truncate font-medium">
-                        {transaction.title}
-                      </h3>
-                      <span className="rounded-md bg-secondary px-2 py-0.5 text-xs capitalize text-secondary-foreground">
-                        {formatStatus(transaction.status)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {transaction.code} ·{" "}
-                      {transaction.buyerId === claims.sub
-                        ? "Pembeli (buyer)"
-                        : "Penjual (seller)"}
-                    </p>
-                  </div>
-                  <div className="grid gap-1 text-sm md:text-right">
-                    <span className="font-medium">
-                      {formatRupiah(transaction.totalAmount)}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      Fee {formatRupiah(transaction.feeAmount)}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center">
-              <ReceiptText className="size-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                Belum ada transaksi.
-              </p>
-            </div>
-          )}
+          <TransactionRoleTabs
+            buyerTransactions={buyerTransactions}
+            sellerTransactions={sellerTransactions}
+          />
         </CardContent>
       </Card>
     </>

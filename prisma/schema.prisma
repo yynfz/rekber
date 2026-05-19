@@ -144,6 +144,14 @@ model Payment {
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
+  midtransOrderId     String?   @unique @map("midtrans_order_id")
+  midtransSnapToken   String?   @map("midtrans_snap_token")
+  midtransRedirectUrl String?   @map("midtrans_redirect_url")
+  midtransStatus      String?   @map("midtrans_status")
+  midtransFraudStatus String?   @map("midtrans_fraud_status")
+  paidAt              DateTime? @map("paid_at")
+  rawNotification     Json?     @map("raw_notification")
+
   transaction Transaction @relation(fields: [transactionId], references: [id])
   payer       Profile     @relation("PaymentPayer", fields: [payerId], references: [id])
   confirmer   Profile?    @relation("PaymentConfirmer", fields: [confirmedBy], references: [id])
@@ -151,6 +159,7 @@ model Payment {
   @@index([transactionId])
   @@index([payerId])
   @@index([status])
+  @@index([midtransOrderId])
   @@map("payments")
 }
 

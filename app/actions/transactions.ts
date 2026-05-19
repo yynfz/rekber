@@ -755,6 +755,74 @@ export async function uploadPaymentProofFormAction(formData: FormData) {
   redirect(`/transactions/${transactionId}`)
 }
 
+export async function startDeliveryFormAction(formData: FormData) {
+  const claims = await getCurrentUserClaims()
+  const parsedTransactionId = transactionIdSchema.safeParse(
+    formData.get("transactionId"),
+  )
+
+  if (!claims) {
+    redirect("/login")
+  }
+
+  if (!parsedTransactionId.success) {
+    redirect("/transactions")
+  }
+
+  const transactionId = parsedTransactionId.data
+  const updated = await prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.findFirst({
+      where: {
+        id: transactionId,
+        sellerId: claims.sub,
+        status: TransactionStatus.funded,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    })
+
+    if (!transaction) {
+      return null
+    }
+
+    await tx.transaction.update({
+      where: {
+        id: transaction.id,
+      },
+      data: {
+        status: TransactionStatus.in_delivery,
+      },
+    })
+
+    await createTransactionEvent(tx, {
+      transactionId: transaction.id,
+      actorId: claims.sub,
+      eventType: "delivery_started",
+      metadata: {
+        previousStatus: transaction.status,
+        status: TransactionStatus.in_delivery,
+      },
+    })
+
+    return transaction.id
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath(`/transactions/${transactionId}`)
+  revalidatePath("/dashboard")
+
+  if (!updated) {
+    redirectWithTransactionError(
+      transactionId,
+      "Pengiriman hanya dapat dimulai oleh seller setelah dana tertahan.",
+    )
+  }
+
+  redirect(`/transactions/${transactionId}`)
+}
+
 export async function openDisputeFormAction(formData: FormData) {
   const claims = await getCurrentUserClaims()
   const parsedTransactionId = transactionIdSchema.safeParse(
