@@ -73,6 +73,7 @@ export function MidtransPayButton({
   const [isLoading, setIsLoading] = useState(false)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [redirectUrl, setRedirectUrl] = useState<string | null>(null)
   const paymentInProgressRef = useRef(false)
   const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY
 
@@ -115,6 +116,7 @@ export function MidtransPayButton({
         throw new Error(data.error ?? "Gagal membuat pembayaran Midtrans.")
       }
 
+      setRedirectUrl(data.redirectUrl ?? null)
       await loadSnapScript(data.snapJsUrl, clientKey)
 
       if (!window.snap) {
@@ -181,6 +183,16 @@ export function MidtransPayButton({
       </Button>
       {message ? (
         <p className="text-sm text-muted-foreground">{message}</p>
+      ) : null}
+      {redirectUrl ? (
+        <a
+          href={redirectUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Buka halaman pembayaran Midtrans
+        </a>
       ) : null}
     </div>
   )
