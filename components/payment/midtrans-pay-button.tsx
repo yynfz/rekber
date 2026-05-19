@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { CreditCard, Loader2 } from "lucide-react"
 
@@ -71,12 +71,29 @@ export function MidtransPayButton({
 }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  const [isPopupOpen, setIsPopupOpen] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const paymentInProgressRef = useRef(false)
   const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY
 
   async function handlePay() {
+    if (paymentInProgressRef.current) {
+      setMessage("Popup Midtrans masih terbuka. Selesaikan atau tutup popup terlebih dahulu.")
+      return
+    }
+
+    paymentInProgressRef.current = true
     setIsLoading(true)
+    setIsPopupOpen(false)
     setMessage(null)
+
+    function finishPopup(messageText: string) {
+      paymentInProgressRef.current = false
+      setIsLoading(false)
+      setIsPopupOpen(false)
+      setMessage(messageText)
+      router.refresh()
+    }
 
     try {
       if (!clientKey) {
@@ -104,44 +121,63 @@ export function MidtransPayButton({
         throw new Error("Midtrans Snap belum siap.")
       }
 
+      setIsLoading(false)
+      setIsPopupOpen(true)
       window.snap.pay(data.snapToken, {
         onSuccess: () => {
-          setMessage("Pembayaran selesai. Menunggu konfirmasi webhook Midtrans.")
-          router.refresh()
+          finishPopup("Pembayaran selesai. Menunggu konfirmasi webhook Midtrans.")
         },
         onPending: () => {
-          setMessage("Pembayaran masih pending. Selesaikan instruksi dari Midtrans.")
-          router.refresh()
+          finishPopup("Pembayaran masih pending. Selesaikan instruksi dari Midtrans.")
         },
         onError: () => {
-          setMessage("Pembayaran gagal diproses oleh Midtrans.")
-          router.refresh()
+          finishPopup("Pembayaran gagal diproses oleh Midtrans.")
         },
         onClose: () => {
-          setMessage("Popup pembayaran ditutup.")
-          router.refresh()
+          finishPopup("Popup pembayaran ditutup.")
         },
       })
     } catch (error) {
+      const messageText =
+        error instanceof Error
+          ? error.message
+          : "Gagal membuka pembayaran Midtrans."
+
+      if (messageText.includes("PopupInView")) {
+        setIsLoading(false)
+        setIsPopupOpen(true)
+        setMessage("Popup Midtrans masih terbuka. Selesaikan atau tutup popup terlebih dahulu.")
+        return
+      }
+
+      paymentInProgressRef.current = false
+      setIsLoading(false)
+      setIsPopupOpen(false)
       setMessage(
         error instanceof Error
           ? error.message
           : "Gagal membuka pembayaran Midtrans.",
       )
-    } finally {
-      setIsLoading(false)
     }
   }
 
   return (
     <div className="grid gap-2">
-      <Button type="button" onClick={handlePay} disabled={isLoading}>
+      <Button
+        type="button"
+        onClick={handlePay}
+        disabled={isLoading || isPopupOpen}
+      >
         {isLoading ? (
           <Loader2 className="animate-spin" aria-hidden="true" />
         ) : (
           <CreditCard aria-hidden="true" />
         )}
-        {isLoading ? "Membuka Midtrans..." : label}
+        {isLoading
+          ? "Membuka Midtrans..."
+          : isPopupOpen
+            ? "Popup Midtrans terbuka"
+            : label}
       </Button>
       {message ? (
         <p className="text-sm text-muted-foreground">{message}</p>
